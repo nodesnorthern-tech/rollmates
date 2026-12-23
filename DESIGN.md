@@ -24,3 +24,6 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - `sim.js`: physics, sections and rules. No graphics, so `node test.js` can play it.
 - `game.js`: 3D view, sound, menus, networking.
 - `index.html`: page and styles. `version.txt` must match `VERSION` in `game.js`.
+
+## Finding each other online (2.1)
+`net.js` replaces PeerJS, whose shared free server rate-limited us (HTTP 429, about an hour). Host and guest swap one hello through several public MQTT relays at once, and any one is enough. The hello is encrypted with a key made from the room code. After that the browsers talk directly over WebRTC. Dropped relays are retried with growing pauses.

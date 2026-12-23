@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-const VERSION='2.0.1'; // keep version.txt and the ?v= links in index.html the same
+const VERSION='2.1'; // keep version.txt and the ?v= links in index.html the same
 const Sim=window.Sim,$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const COL=['#f08a2c','#9aa7b8'];
@@ -134,19 +134,18 @@ function squeal(){tone(1500,2600,.16,'sine',.09);tone(1200,500,.5,'sine',.08,.14
 let shake=0,toast=0;
 
 /* ---------- networking: the host runs the ball, the guest mirrors it ---------- */
-const PRE='rollmates-',msg=t=>$('msg').textContent=t;
+const msg=t=>$('msg').textContent=t;
 const cleanName=(s,d)=>String(s??'').replace(/[^\p{L}\p{N} _.!-]/gu,'').trim().slice(0,12)||d;
 const myName=d=>cleanName($('name').value,d);
+const NET={relays:'None of the meeting servers answered. Check your internet, or turn off a VPN or ad blocker and try again.',missing:'No room with that code. Is the room still open?',blocked:'Found the room, but your two networks could not connect directly. Try a phone hotspot on one side.',old:'You have different versions. Both of you should refresh the page.',full:'That room already has two hamsters.'};
+const reason=t=>NET[t]||'Could not connect. Try again.';
 function host(){
-  if(!window.Peer)return msg('Could not load the online part. Check your internet and refresh.');
   leave();const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';crypto.getRandomValues(new Uint32Array(5)).forEach(n=>code+=L[n%L.length]);msg('Opening a room…');$('create').disabled=true;
-  const me=peer=new Peer(PRE+code);
+  const me=peer=Net.host(code,m=>m.v!==VERSION?'old':conn&&conn.open?'full':'');
   me.on('open',()=>{if(peer!==me||role==='host')return;$('create').disabled=false;msg('');role='host';myIdx=focus=0;names=[myName('Orange'),'Grey'];$('code').textContent=code;menu()});
-  me.on('disconnected',()=>setTimeout(()=>{if(me===peer&&!me.destroyed&&me.disconnected)me.reconnect()},1500));
-  me.on('error',e=>{if(role!=='host'&&peer===me){leave();msg('Could not open a room ('+e.type+'). Try again.')}});
-  me.on('connection',c=>{const no=o=>c.on('open',()=>{c.send(o);setTimeout(()=>c.close(),300)});
-    if(!c.metadata||c.metadata.v!==VERSION)return no({old:VERSION});if(conn&&conn.open)return no({full:1});
-    c.on('open',()=>{if(conn&&conn.open){c.send({full:1});setTimeout(()=>c.close(),300);return}conn=c;ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
+  me.on('error',e=>{if(role!=='host'&&peer===me){leave();msg(reason(e.type))}});
+  me.on('connection',c=>{
+    c.on('open',()=>{if(peer!==me||conn&&conn.open)return c.close();conn=c;ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
     c.on('data',d=>{if(c!==conn||!d||typeof d!=='object')return;lastHeard=performance.now();if(phase!=='play'||!S)return;
       if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
     c.on('close',()=>{if(c===conn)lostGuest()})});
@@ -154,17 +153,14 @@ function host(){
 function lostGuest(){conn=null;if(phase==='play'){guestIn={...Sim.blank(),j:guestIn.j,g:1};say(names[1]+' left. The same code still works, so they can rejoin.',8)}else menu(names[1]+' left. The same code still works.')}
 function join(){
   const code=$('joincode').value.trim().toUpperCase();if(code.length!==5)return msg('The code has 5 characters.');
-  if(!window.Peer)return msg('Could not load the online part. Check your internet and refresh.');
-  leave();msg('Connecting…');const me=peer=new Peer(),fail=t=>{if(peer===me){leave();msg(t)}};
-  const to=setTimeout(()=>{if(role!=='guest')fail('Could not connect. Check the code, or try another network such as a phone hotspot.')},15000);
-  me.on('open',()=>{const c=me.connect(PRE+code,{serialization:'json',reliable:false,metadata:{v:VERSION,n:myName('Grey')}});
-    c.on('open',()=>{if(peer!==me)return;clearTimeout(to);conn=c;role='guest';myIdx=focus=1;lastQ=0;pending=[];inId=0;Object.assign(mine,Sim.blank());lastHeard=performance.now();msg('');menu()});
-    c.on('data',d=>{if(!d||peer!==me)return;if(d.old)return fail('You have different versions. Both of you should refresh the page.');if(d.full)return fail('That room already has two hamsters.');lastHeard=performance.now();try{apply(d)}catch(e){console.warn('bad update',e)}});
+  leave();msg('Connecting…');$('join').disabled=true;const me=peer=Net.join(code,{v:VERSION,n:myName('Grey')}),fail=t=>{if(peer===me){leave();msg(t)}};
+  me.on('error',e=>fail(reason(e.type)));
+  me.on('open',c=>{if(peer!==me)return;conn=c;role='guest';myIdx=focus=1;lastQ=0;pending=[];inId=0;Object.assign(mine,Sim.blank());lastHeard=performance.now();msg('');menu();
+    c.on('data',d=>{if(!d||peer!==me)return;lastHeard=performance.now();try{apply(d)}catch(e){console.warn('bad update',e)}});
     c.on('close',()=>fail('The room closed.'))});
-  me.on('error',e=>{clearTimeout(to);if(role!=='guest')fail(e.type==='peer-unavailable'?'No room with that code.':'Could not connect ('+e.type+').')});
 }
-function leave(){const p=peer;peer=null;conn=null;role=null;W=S=null;phase='home';outbox=[];if(p)p.destroy();$('create').disabled=false;$('home').hidden=false;$('lobby').hidden=$('hud').hidden=true;document.exitPointerLock?.()}
-addEventListener('beforeunload',()=>peer&&peer.destroy());
+function leave(){const p=peer,c=conn;peer=null;conn=null;role=null;W=S=null;phase='home';outbox=[];if(c)c.close();if(p)p.destroy();$('create').disabled=$('join').disabled=false;$('home').hidden=false;$('lobby').hidden=$('hud').hidden=true;document.exitPointerLock?.()}
+addEventListener('beforeunload',()=>{conn?.close();peer?.destroy()});
 function snap(){const o={q:++q,ph:phase,md:mode,n:names,e:outbox,a:ack};if(W)o.s=W.save();return o}
 const good=s=>s&&[s.p,s.v,s.n,s.nv].every(a=>Array.isArray(a)&&a.flat().every(Number.isFinite))&&s.p.length===2&&s.n.length===Sim.NODES;
 function apply(d){
