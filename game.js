@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-const VERSION='2.0'; // keep version.txt and the ?v= links in index.html the same
+const VERSION='2.0.1'; // keep version.txt and the ?v= links in index.html the same
 const Sim=window.Sim,$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const COL=['#f08a2c','#9aa7b8'];
@@ -220,7 +220,7 @@ $('ver').textContent='Version '+VERSION;
 if(location.protocol.startsWith('http'))fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(/^[\d.]+$/.test(t)&&t!==VERSION){const b=document.createElement('button');b.textContent='Update to '+t;b.onclick=()=>{location.href=location.pathname+'?v='+t+location.hash};$('ver').append(b)}}).catch(()=>{});
 
 /* ---------- controls ---------- */
-let yaw=0,pitch=.46,dist=11,yawTo=null,lookT=9,dip=0;const held={};
+let yaw=0,pitch=.46,dist=11,yawTo=null,lookT=9,dip=0,room=99,roomTo=99,peek=0;const ray=new THREE.Raycaster(),rayD=new THREE.Vector3(),rayP=new THREE.Vector3();const held={};
 function aimCam(now){const a=(S?Math.min(11,S.cur):0)*Math.PI/2;yawTo=a;if(now){yaw=a;yawTo=null}}
 function lock(){if(role!=='local')$('view').requestPointerLock?.()?.catch?.(()=>{})}
 const send=o=>conn&&conn.open&&conn.send(o),active=()=>phase==='play'&&S&&$('lobby').hidden;
@@ -272,6 +272,11 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-prev
     if(yawTo!==null){yaw=turn(yaw,yawTo,1-Math.exp(-dt*4));if(Math.abs(Math.sin((yaw-yawTo)/2))<.01)yawTo=null}else if(lookT>4&&Math.hypot(st.v[focus][0],st.v[focus][2])>1.5)yaw=turn(yaw,Math.min(11,S.cur)*Math.PI/2,1-Math.exp(-dt*.7));
     dip+=((me!==null&&S&&S.gr[me]<=0&&S.off[me]>.45&&S.p[1-me][1]>S.p[me][1]+1.5?1:0)-dip)*(1-Math.exp(-dt*5));const tilt=pitch*(1-dip)+Math.min(pitch,-.05)*dip;
     const d=dist*(phase==='over'?1.2:1);vB.set(focusP.x-Math.cos(yaw)*Math.cos(tilt)*d,focusP.y+1.1+Math.sin(tilt)*d,focusP.z-Math.sin(yaw)*Math.cos(tilt)*d);const m=R0-1.2;if(vB.y<WALLTOP){vB.x=clamp(vB.x,-m,m);vB.z=clamp(vB.z,-m,m)}vB.y=Math.max(.6,vB.y);
+    // come closer when furniture is in the way
+    rayP.copy(focusP);rayP.y+=.9;rayD.copy(vB).sub(rayP);const full=rayD.length();rayD.divideScalar(full);
+    if(jump||++peek%3===0){ray.set(rayP,rayD);ray.far=full+.6;roomTo=99;const skip=o=>o===chainMesh||balls.some(b=>b.g===o)||parts.some(p=>p.m===o);
+      for(const o of scene.children)if(!skip(o))for(const h of ray.intersectObject(o,true)){const g=h.object.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(h.object.visible&&(h.object.isInstancedMesh||g.boundingSphere.radius>1.3)&&h.distance>1.2){roomTo=Math.min(roomTo,Math.max(3.2,h.distance-.7));break}}}
+    room=jump||roomTo<room?roomTo:Math.min(roomTo,Math.min(room,full)+dt*7);if(room<full)vB.copy(rayP).addScaledVector(rayD,room);
     const o=phase==='over'&&!$('lobby').hidden?-3.2:0;cam.position.copy(vB);cam.lookAt(focusP.x-Math.sin(yaw)*o,focusP.y+.7,focusP.z+Math.cos(yaw)*o);shake*=Math.exp(-dt*7);cam.position.x+=rnd(-shake,shake);cam.position.y+=rnd(-shake,shake)}
   else{const a=Math.sin(clock*.12)*.12;cam.position.set(-28.2+a*3,2.6,-29.6-a*3);cam.lookAt(-35.2,1.1,-32.2);if(Math.random()<dt*.25)squeakT[Math.random()<.5?0:1]=.5}
   sun.target.position.copy(focusP);sun.position.set(focusP.x+7,focusP.y+36,focusP.z+5);
