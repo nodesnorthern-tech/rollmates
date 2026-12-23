@@ -1,14 +1,14 @@
 // Rollmates simulation: physics, sections and rules. No graphics here, so test.js can run it in Node.
 (function(root){
 'use strict';
-const R=1,G=25,JUMP=10.6,HOP=3.6,SYNC=.3,BURST=5,CORNER=34,ROOM=45,PAD=5;
+const R=.8,G=25,JUMP=12.2,VMAX=10.5,LEN=5.8,MIN=2.5,NODES=8,CORNER=34,ROOM=45,PAD=5;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]);
 const cl=(v,a,b)=>v<a?a:v>b?b:v;
 const qAxis=(x,y,z,a)=>{const s=Math.sin(a/2);return[x*s,y*s,z*s,Math.cos(a/2)]};
 const qMul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 const rot=(q,v)=>{const[x,y,z,w]=q,tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);return[v[0]+w*tx+y*tz-z*ty,v[1]+w*ty+z*tx-x*tz,v[2]+w*tz+x*ty-y*tx]};
 const inv=q=>[-q[0],-q[1],-q[2],q[3]],ID=[0,0,0,1];
-// how fast rolling speed fades on each surface
+// how fast rolling speed fades on each surface when you let go
 const GRIP={wood:.45,book:.6,butter:.03,metal:.2,move:2.2,disc:1.1,floor:.8,soft:1.6};
 
 /* ---------- sections: x runs along the wall, z points into the room, y is the top surface ---------- */
@@ -29,35 +29,35 @@ function plank(a,b,w,o={}){const d=sub(b,a),L=len(d),th=o.th||.5,yaw=-Math.atan2
 const flat=(x0,x1,y,z,w,o={})=>box((x0+x1)/2,y,z,x1-x0,o.th||.8,w,o);
 
 const build=[
-()=>{plank([4.6,0,0],[27,5,0],6,{mat:'book',look:'book',color:0});flat(26.8,34,5,0,6,{mat:'book',look:'book',color:1,th:1.6});plank([34.5,5,0],[54,6,0],2.4,{look:'ruler',th:.3});flat(55,62.6,6.4,0,5,{mat:'book',look:'book',color:2,th:2});
-  return[[27,0],[33,0,0,4],[54,0,1,4.5],[61,0,1,5],[68,0]]},
-()=>{const z=[0,1.5,-1.5,0,2.5,0,-2],w=[];for(let i=0;i<7;i++){flat(6.2+i*8,11.8+i*8,1.1*(i+1),z[i],5,{mat:'book',look:'book',color:i,th:1.1+i*.1});w.push([i?3.2+i*8:4.2,i?z[i-1]:0,1,5])}w.push([59.2,-2,1,5],[68,0]);return w},
-()=>{for(const s of[-1,1])plank([4.8,.1,s*.9],[27.5,3,s*.9],.5,{look:'pencil',th:.5,color:s>0?0:1});plank([27.4,3,0],[62.6,6.8,0],7,{look:'board'});
-  [[33,-1.9],[39,1.9],[45,-1.9],[51,1.9],[57,-1.9]].forEach(([x,z],i)=>cyl(x,3+(x-27.4)*3.8/35.2-.2,z,1.3,3,{look:'mug',color:i}));
-  return[[10,0,0,4],[28,0,0,4],[33,1.9,0,4],[39,-1.9,0,3.5],[45,1.9,0,3.5],[51,-1.9,0,3.5],[57,1.9,0,3.5],[68,0]]},
-()=>{plank([4.8,0,0],[29,2,0],8,{mat:'butter',look:'butter',th:.9});flat(29.2,36,2.2,0,8,{look:'board'});plank([36.2,2.2,0],[62.8,4.8,0],8,{mat:'butter',look:'butter',th:.9});
-  [[13,1.4],[21,-1.6],[44,-1.4],[53,1.6]].forEach(([x,z],i)=>cyl(x,x*.083-.1,z,1,2.8,{look:'shaker',color:i}));
-  return[[13,-1.8,0,3.5],[21,1.6,0,3.5],[32,0,0,3],[44,1.8,0,3.5],[53,-1.6,0,3.5],[68,0]]},
-()=>{const a=[4.8,0,0],b=[52,7.4,0],L=Math.hypot(b[0]-a[0],b[1]),n=[-7.4/L,47.2/L,0];plank(a,b,9,{look:'board'});flat(51.8,62.8,7.6,0,7,{look:'board'});
-  for(let i=0;i<3;i++){const r=1.2,z=[-2.3,2.3,0][i];put({shape:'cyl',h:[r,1.5,r],look:'can',color:i,mat:'metal',knock:1,anim:t=>{const s=((t*6.5+i*L/3)%L)/L,k=1-s;return{p:[a[0]+(b[0]-a[0])*k+n[0]*r,b[1]*k+n[1]*r,z],q:qMul(qAxis(0,0,1,s*L/r),qAxis(1,0,0,Math.PI/2))}}})}
-  return[[12,2.3,0,4],[50,2.3,0,5.5],[68,0]]},
-()=>{plank([4.8,0,0],[20,1,0],4,{look:'board'});flat(22.4,28,1,0,4.5,{look:'board'});flat(28.2,35,1.1,0,5,{look:'toaster',mat:'metal',th:3.4,launch:[43.5,21.5]});flat(39.4,51,9.2,0,7,{look:'shelf'});plank([51.4,9.2,0],[62.8,9.8,0],2.6,{look:'ruler',th:.3});
-  return[[18.6,0,1,5],[25,0,0,2.5],[31.7,0,0,1.5],[46,0,0,2.5],[52,0,0,4],[68,0]]},
-()=>{plank([4.6,0,0],[20,1.5,4],1.9,{look:'shelf'});box(21.6,1.6,4.2,4.4,.8,4.4,{look:'shelf'});plank([22.8,1.6,3.4],[38,3.2,-4],1.7,{look:'shelf'});box(39.4,3.3,-4.2,4.4,.8,4.4,{look:'shelf'});plank([40.8,3.3,-3.6],[63,5.9,0],1.5,{look:'shelf'});
-  return[[21.6,4.1,0,3.2],[39.4,-4.1,0,3],[63,0,0,3],[68,0]]},
-()=>{flat(4.8,9,.15,0,5,{look:'shelf'});const lamp=(x,y,ph,k)=>put({shape:'cyl',h:[3.7,.35,3.7],look:'lamp',color:k,mat:'move',swing:1,anim:t=>{const a=.22*Math.sin(t*1.05+ph),L=14;return{p:[x,y-.35+L-L*Math.cos(a),L*Math.sin(a)],q:qAxis(1,0,0,-a)}}});
-  lamp(14,.9,0,0);lamp(23,1.7,1.2,1);flat(28.2,35.6,2.4,0,5,{look:'shelf'});lamp(40.6,3.1,2.4,2);lamp(49.6,3.9,3.4,0);flat(54.8,62.8,4.6,0,5,{look:'shelf'});
-  return[[8,0,2,4],[14,0,3,3],[23,0,3,3],[32,0,0,2.5],[34.8,0,2,4],[40.6,0,3,3],[49.6,0,3,3],[58,0,0,3],[68,0]]},
+()=>{plank([4.6,0,0],[21,4,0],5,{mat:'book',look:'book',color:0});flat(24.4,30,4.8,0,4,{mat:'book',look:'book',color:1,th:1.6});plank([30.2,4.8,0],[48,5.8,0],1.5,{look:'ruler',th:.3});flat(52,57.6,6.4,0,3.6,{mat:'book',look:'book',color:2,th:2});
+  return[[20.6,0,1],[29,0],[47.4,0,1],[56.9,0,1],[68,0]]},
+()=>{const z=[0,1.4,-1.1,1,-1.3,0],w=[[4.6,0,1]];for(let i=0;i<6;i++){const x=8.9+i*9;flat(x,x+5.2,1.2*(i+1),z[i],4,{mat:'book',look:'book',color:i,th:1.1+i*.1});w.push([x+4.7,z[i],1])}w.push([68,0]);return w},
+()=>{for(const s of[-1,1])plank([4.8,.1,s*.75],[25,3,s*.75],.5,{look:'pencil',th:.5,color:s>0?0:1});plank([25,3,0],[42,5,0],5,{look:'board'});plank([45.6,5.2,0],[62.6,6.8,0],5,{look:'board'});
+  [[30,-1.3],[35,1.3],[40,-1.3],[50,1.3],[55,-1.3],[60,1.3]].forEach(([x,z],i)=>cyl(x,3+(x-25)*.112-.2,z,1.1,3,{look:'mug',color:i}));
+  return[[25,0],[30,1.5],[35,-1.5],[38.6,0],[41.2,.8,1],[47.5,.6],[50,-1.5],[55,1.5],[60,-1.5],[68,0]]},
+()=>{plank([4.8,0,0],[28,2,0],6,{mat:'butter',look:'butter',th:.9});flat(31.4,36,2.4,0,4.5,{look:'board'});plank([36.2,2.4,0],[59,4.4,0],6,{mat:'butter',look:'butter',th:.9});
+  [[12,1.4],[20,-1.6],[43,-1.4],[51,1.6]].forEach(([x,z],i)=>cyl(x,(x>30?x*.088-.8:x*.086-.45),z,1,2.8,{look:'shaker',color:i}));
+  return[[12,-1.6,0,5],[20,1.4,0,5],[27.2,0,1,7],[34,0,0,4],[43,1.6,0,5],[51,-1.4,0,5],[58.2,0,1,7],[68,0]]},
+()=>{const a=[4.8,0,0],b=[52,7.4,0],L=Math.hypot(b[0]-a[0],b[1]),n=[-7.4/L,47.2/L,0];plank(a,b,8.4,{look:'board'});flat(55,59.4,7.8,0,4,{look:'board'});
+  for(let i=0;i<3;i++){const r=1.2,z=[-2.3,2.3,0][i];put({shape:'cyl',h:[r,1.5,r],look:'can',color:i,mat:'metal',knock:1,anim:t=>{const s=((t*7+i*L/3)%L)/L,k=1-s;return{p:[a[0]+(b[0]-a[0])*k+n[0]*r,b[1]*k+n[1]*r,z],q:qMul(qAxis(0,0,1,s*L/r),qAxis(1,0,0,Math.PI/2))}}})}
+  return[[12,2.3],[50,0],[51.3,0,1],[58.8,0,1],[68,0]]},
+()=>{plank([4.8,0,0],[18,1,0],2.4,{look:'board'});flat(22,27.8,1,0,3.6,{look:'board'});flat(28.2,35,1.1,0,5,{look:'toaster',mat:'metal',th:3.4,launch:[44.5,25]});flat(39.4,50,9.2,0,6,{look:'shelf'});plank([53.4,9.4,0],[62.8,9.9,0],1.7,{look:'ruler',th:.3});
+  return[[17.4,0,1],[25,0,0,4],[32,0,3,2.5],[45,0,0,3],[49.4,0,1],[56,0,0,5],[68,0]]},
+()=>{plank([4.6,0,0],[17,1.3,3.4],1.5,{look:'shelf'});box(22,1.8,4.2,4.2,.8,3.6,{look:'shelf'});plank([24.2,1.9,3.8],[37,3.2,-3.6],1.4,{look:'shelf'});box(42,3.8,-4.2,4.2,.8,3.6,{look:'shelf'});plank([44.2,3.9,-3.8],[58.6,5.4,0],1.3,{look:'shelf'});
+  return[[4.8,0],[16.5,3.27,1,5],[22.5,4.2,0,3],[25,3.4,0,4],[36.4,-3.3,1,5],[42.6,-4.2,0,3],[45,-3.6,0,4],[58,-.1,1,5],[68,0]]},
+()=>{flat(4.8,8.6,.15,0,4,{look:'shelf'});const lamp=(x,y,ph,k)=>put({shape:'cyl',h:[3.2,.35,3.2],look:'lamp',color:k,mat:'move',swing:1,anim:t=>{const a=.2*Math.sin(t*1.1+ph),L=14;return{p:[x,y-.35+L-L*Math.cos(a),L*Math.sin(a)],q:qAxis(1,0,0,-a)}}});
+  lamp(14.4,.9,0,0);lamp(23.4,1.7,1.2,1);flat(29.4,34.6,2.4,0,3.6,{look:'shelf'});lamp(40.6,3.1,2.4,2);lamp(49.6,3.9,3.4,0);flat(55.6,60,4.6,0,3.6,{look:'shelf'});
+  return[[7.9,0,2,5],[14.4,0,2,5],[23.4,0,1,5],[33.8,0,2,5],[40.6,0,2,5],[49.6,0,1,5],[59.4,0,1],[68,0]]},
 ()=>{const disc=(x,y,r,w,k)=>{put({shape:'cyl',h:[r,.3,r],look:'record',color:k,mat:'disc',anim:t=>({p:[x,y-.3,0],q:qAxis(0,1,0,w*t)})});cyl(x,y,0,.35,1.1,{look:'peg'})};
-  disc(14.2,.15,8.9,.75,0);flat(23.3,32.4,.3,0,5,{look:'shelf'});disc(41.2,.5,8.6,-.95,1);box(41.2,2.1,-5.4,1,1.2,6,{look:'arm'});plank([50,.6,0],[62.8,4.8,0],2.8,{look:'ruler',th:.3});
-  return[[8.5,0,0,5],[15,-3,0,5],[24.6,0,0,5],[28.5,0,0,3],[41,3.4,0,5],[49.5,.5,0,5],[53,0,0,4],[68,0]]},
-()=>{plank([4.8,0,0],[62.8,5.9,0],6.4,{look:'beam'});for(const x of[18,32,46])box(x,x*.1+2.6,-2.6,4.4,3.4,.7,{look:'crate'});winds.push({sec:9,x0:9,x1:60,a:9.5,on:1.6,off:2.1,cover:[18,32,46]});
-  return[[18,-1.1,0,4.5],[32,-1.1,0,4.5],[46,-1.1,0,4.5],[61,0,0,5],[68,0]]},
-()=>{[[12.8,1,1.15],[28.6,2.8,-1.35],[44.4,4.6,1.6]].forEach(([x,y,w],i)=>{cyl(x,y-.8,0,5.6,.8,{look:'drum',color:i});cyl(x,y,0,.7,1.8,{look:'peg'});put({shape:'box',h:[5.2,.28,.28],look:'sweep',mat:'metal',knock:1,anim:t=>({p:[x,y+.75,0],q:qAxis(0,1,0,w*t)})})});
-  plank([4.6,0,0],[7.8,.95,0],3,{look:'beam'});plank([18,1,0],[23.4,2.75,0],2.6,{look:'beam'});plank([33.8,2.8,0],[39.2,4.55,0],2.6,{look:'beam'});plank([49.6,4.6,0],[62.8,6.9,0],2.2,{look:'beam'});
-  return[[8.8,0,0,4],[12.8,-3.2,0,5],[17.4,0,0,5],[24.8,0,0,3],[28.6,3.2,0,5],[33.2,0,0,5],[40.4,0,0,3],[44.4,-3.2,0,5],[49,0,0,5],[68,0]]},
-()=>{const gut=(x0,y0,x1,y1,rails)=>{plank([x0,y0,0],[x1,y1,0],1.7,{look:'gutter',mat:'metal',th:.3});for(const s of rails)plank([x0,y0+.45,s*1.15],[x1,y1+.45,s*1.15],.35,{look:'gutter',mat:'metal',th:.6})};
-  gut(4.8,0,22,2,[-1,1]);gut(25,2.2,40,4,[1]);gut(43,4.2,62.9,6.9,[]);return[[20.8,0,1,5.5],[27,0,0,4],[38.8,0,1,5.5],[45,0,0,3.5],[62,0,0,3.5],[68,0]]}
+  disc(14.2,.15,8.9,1,0);flat(26.4,30.4,.6,0,3.4,{look:'shelf'});disc(42.2,.8,8.6,-1.2,1);box(42.2,2.4,-5.4,1,1.2,6,{look:'arm'});plank([53.6,1.2,0],[62.8,4.8,0],1.8,{look:'ruler',th:.3});
+  return[[8.5,0],[15,-3],[22.4,0,1],[29.7,0,1],[42,3.6],[50.1,0,1],[56,0],[68,0]]},
+()=>{plank([4.8,0,0],[24,2,0],5,{look:'beam'});plank([27.6,2.4,0],[59.4,5.6,0],4.4,{look:'beam'});for(const x of[18,34,48])box(x,x*.1+2.6,-1.9,4,3.4,.7,{look:'crate'});winds.push({sec:9,x0:8,x1:61,a:15,on:1.7,off:2,cover:[18,34,48]});
+  return[[18,-.6,4],[23.4,0,1],[34,-.6,4],[48,-.6,4],[58.8,0,1],[68,0]]},
+()=>{[[12.8,1,1.3],[28.6,2.8,-1.55],[44.4,4.6,1.8]].forEach(([x,y,w],i)=>{cyl(x,y-.8,0,5.4,.8,{look:'drum',color:i});cyl(x,y,0,.7,1.8,{look:'peg'});put({shape:'box',h:[5.1,.28,.28],look:'sweep',mat:'metal',knock:1,anim:t=>({p:[x,y+.7,0],q:qAxis(0,1,0,w*t)})})});
+  plank([4.6,0,0],[7.8,.95,0],3,{look:'beam'});plank([18,1,0],[23.4,2.75,0],1.8,{look:'beam'});plank([33.8,2.8,0],[39.2,4.55,0],1.8,{look:'beam'});plank([49.6,4.6,0],[58.8,6.2,0],1.5,{look:'beam'});
+  return[[8.8,0],[12.8,-3.2],[17.4,0],[24.8,0],[28.6,3.2],[33.2,0],[40.4,0],[44.4,-3.2],[49,0],[58.2,0,1],[68,0]]},
+()=>{const gut=(x0,y0,x1,y1,rails)=>{plank([x0,y0,0],[x1,y1,0],1.4,{look:'gutter',mat:'metal',th:.3});for(const s of rails)plank([x0,y0+.4,s],[x1,y1+.4,s],.3,{look:'gutter',mat:'metal',th:.5})};
+  gut(4.8,0,18,1.8,[-1,1]);gut(22.4,2.2,32,3.4,[1]);gut(36.4,3.8,46,5,[]);gut(50.4,5.4,59,6.4,[]);return[[17.4,0,1],[31.4,0,1],[45.4,0,1],[58.4,0,1],[68,0]]}
 ];
 for(let i=0;i<=12;i++){sec=i;box(0,0,0,PAD*2,1,PAD*2,{look:i===0?'rug':i===12?'finish':'cushion',color:i,mat:'soft',pad:i});if(i<12)paths[i]=build[i]()}
 const TOP=origin(12)[1];
@@ -71,61 +71,83 @@ const pose=(c,t)=>c.at?c.at(t):c;
 function windAt(w,t){return t%(w.on+w.off)>w.off?w.a:0}
 function local(i,p){const t=i*Math.PI/2,o=origin(i),x=p[0]-o[0],z=p[2]-o[2],c=Math.cos(t),s=Math.sin(t);return[c*x+s*z,p[1]-o[1],-s*x+c*z]}
 
+// Everything that changes lives in S as plain data, so a snapshot of it can be sent, loaded and replayed.
 function create(opt={}){
-  const S={mode:opt.mode||'check',easy:!!opt.easy,t:0,clock:0,cp:opt.start||0,p:[0,0,0],v:[0,0,0],brake:[0,0],streak:0,who:-1,ground:0,jumpT:[-9,-9],lastPush:[],dead:0,done:false,falls:0,bursts:0,blame:[0,0],popped:[0,0],shoves:[0,0],best:0,launch:0,rest:null,restT:0,ev:[]};
-  const emit=(k,o)=>S.ev.push({k,...o});
-  const spawnAt=()=>S.mode==='mercy'&&S.rest?S.rest:add(origin(S.cp),[0,R+.4,0]);
-  S.p=spawnAt();
-  S.push=(i,dx,dz)=>{ // one shove by hamster i
-    if(S.dead||S.done)return;const l=Math.hypot(dx,dz);if(!(l>0))return;dx/=l;dz/=l;
-    S.shoves[i]++;
-    if(!S.easy){if(S.who===i)S.streak++;else{S.who=i;S.streak=1}
-      if(S.streak>=BURST){S.bursts++;S.popped[i]++;S.blame[i]++;S.dead=1.2;emit('burst',{i,p:S.p});return}
-      if(S.streak>1)emit('crack',{n:S.streak})}
-    const along=S.v[0]*dx+S.v[2]*dz,k=1.9*Math.max(.12,Math.min(1,1-along/11))*(S.ground>0?1:.35);
-    S.v[0]+=dx*k;S.v[2]+=dz*k;S.lastPush.push({i,dx,dz,t:S.t});if(S.lastPush.length>12)S.lastPush.shift();emit('push',{i,dx,dz})};
-  S.jump=i=>{
-    if(S.dead||S.done)return;const both=S.easy||S.t-S.jumpT[1-i]<SYNC;S.jumpT[i]=S.t;
-    if(both&&(S.ground>0||S.hop>0)){S.v[1]=Math.max(S.v[1],JUMP+Math.min(0,S.v[1]*0));S.ground=0;S.hop=0;S.jumpT=[-9,-9];emit('jump',{})}
-    else if(!both&&S.ground>0){S.v[1]=Math.max(S.v[1],HOP);S.ground=0;S.hop=SYNC;emit('hop',{i})}};
-  function guilty(){ // the shove that did most to send the ball the way it fell
-    let b=-1,s=-9;for(const l of S.lastPush){if(S.t-l.t>3)continue;const k=(l.dx*S.v[0]+l.dz*S.v[2])-(S.t-l.t);if(k>s){s=k;b=l.i}}return b}
-  function respawn(){S.p=spawnAt().slice();S.v=[0,0,0];S.streak=0;S.who=-1;S.dead=0;S.ground=0;S.launch=0;S.lastPush=[];emit('spawn',{})}
-  S.reset=i=>{if(S.dead||S.done)return;if(S.mode==='mercy'&&(!S.rest||S.ground<=0||Math.abs(S.p[1]-S.rest[1])>4))return;S.blame[i]++;S.falls++;emit('giveup',{i});respawn()};
+  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0};
+  const ev=[],emit=(k,o)=>ev.push({k,...o});
+  place();
+  function straight(){const[a,b]=S.p;S.n=[];S.nv=[];for(let k=1;k<=NODES;k++){S.n.push(add(a,mul(sub(b,a),k/(NODES+1))));S.nv.push([0,0,0])}}
+  function place(){const t=S.cp*Math.PI/2,s=[-Math.sin(t),0,Math.cos(t)],o=add(origin(S.cp),[0,R+.3,0]);S.p=[add(o,mul(s,-1.6)),add(o,mul(s,1.6))];S.v=[[0,0,0],[0,0,0]];S.gr=[0,0];S.len=LEN;S.dead=0;S.launch=0;S.high=o[1];S.cur=S.cp;straight()}
+  const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});place();emit('spawn',{})};
+  function hit(p,r,c,A){ // sphere against one collider: null, or how to push it out
+    const d0=sub(p,A.p);if(dot(d0,d0)>(c.rad+r)**2)return null;const l=rot(inv(A.q),d0),h=c.h;let near;
+    if(c.shape==='box')near=[cl(l[0],-h[0],h[0]),cl(l[1],-h[1],h[1]),cl(l[2],-h[2],h[2])];else{const q=Math.hypot(l[0],l[2]),k=q>h[0]?h[0]/q:1;near=[l[0]*k,cl(l[1],-h[1],h[1]),l[2]*k]}
+    let n=sub(l,near),d=len(n);if(d>=r)return null;if(d<1e-6){n=[0,l[1]>=0?1:-1,0];d=-(h[1]-Math.abs(l[1]))}else n=mul(n,1/d);
+    return{n:rot(A.q,n),d:r-d,near}}
   function step(dt){
     S.t+=dt;if(S.done)return;S.clock+=dt;
-    if(S.dead>0){if((S.dead-=dt)<=0)respawn();return}
-    S.ground-=dt;S.hop=(S.hop||0)-dt;S.v[1]-=G*dt;
-    for(const w of winds){const l=local(w.sec,S.p),a=windAt(w,S.t);if(a&&l[0]>w.x0&&l[0]<w.x1&&l[1]>l[0]*.1-1&&l[1]<l[0]*.1+7&&Math.abs(l[2])<8&&!(l[2]<.4&&w.cover.some(x=>Math.abs(l[0]-x)<2.6))){const d=rot(qAxis(0,1,0,-w.sec*Math.PI/2),[0,0,1]);S.v[0]+=d[0]*a*dt;S.v[2]+=d[2]*a*dt}}
-    for(let k=0;k<3;k++)S.p[k]+=S.v[k]*dt;
-    let onLaunch=false,support=null;
-    for(const c of colliders){
-      const A=pose(c,S.t),dx=S.p[0]-A.p[0],dy=S.p[1]-A.p[1],dz=S.p[2]-A.p[2];if(dx*dx+dy*dy+dz*dz>(c.rad+R)**2)continue;
-      const q=A.q,l=rot(inv(q),[dx,dy,dz]),h=c.h;let n,near,d;
-      if(c.shape==='box'){near=[cl(l[0],-h[0],h[0]),cl(l[1],-h[1],h[1]),cl(l[2],-h[2],h[2])]}
-      else{const r=Math.hypot(l[0],l[2]),k=r>h[0]?h[0]/r:1;near=[l[0]*k,cl(l[1],-h[1],h[1]),l[2]*k]}
-      n=sub(l,near);d=len(n);if(d>=R)continue;
-      if(d<1e-6){n=[0,l[1]>=0?1:-1,0];d=-(h[1]-Math.abs(l[1]))}else n=mul(n,1/d); // the centre got inside: push out through the top or bottom
-      const nw=rot(q,n);S.p=add(S.p,mul(nw,R-d));
-      let sv=[0,0,0];if(c.at){const B=pose(c,S.t-dt),was=add(B.p,rot(B.q,near)),now=add(A.p,rot(q,near));sv=mul(sub(now,was),1/dt);if(len(sv)>40)sv=[0,0,0]}
-      let rv=sub(S.v,sv);const vn=dot(rv,nw);
-      if(vn<0){const e=vn<-3?(c.knock?.45:.28):0;rv=sub(rv,mul(nw,vn*(1+e)));if(vn<-4)emit('bump',{f:Math.min(1,-vn/20),p:S.p.slice()})}
-      if(nw[1]>.45){S.ground=.12;support=c;const b=S.brake[0]&&S.brake[1]?5.5:S.brake[0]||S.brake[1]?(S.easy?5.5:.8):0,mu=(GRIP[c.mat]||.5)+b*(c.mat==='butter'?.3:1),k=Math.exp(-mu*dt),nn=dot(rv,nw),tan=sub(rv,mul(nw,nn));rv=add(mul(tan,k),mul(nw,nn))}
-      S.v=add(rv,sv);
-      if(c.launch&&nw[1]>.7)onLaunch=c;
-      if(c.pad!==undefined&&nw[1]>.7&&c.pad>S.cp){S.cp=c.pad;emit('check',{n:c.pad});if(c.pad===12){S.done=true;emit('win',{})}}
+    if(S.dead>0){if((S.dead-=dt)<=0){place();emit('spawn',{})}return}
+    const mid=mul(add(S.p[0],S.p[1]),.5),near=[];
+    for(const c of colliders){const m=c.at?14:0,d=sub(mid,c.p);if(dot(d,d)<(c.rad+7+m)**2){const A=pose(c,S.t);near.push({c,A,B:c.at?pose(c,S.t-dt):A})}}
+    const pads=[-1,-1],lp=[null,null],hold=[0,0];
+    S.pop-=dt;S.need-=dt;let reel=false;
+    for(let i=0;i<2;i++){
+      const I=S.in[i],p=S.p[i],v=S.v[i],o=1-i;S.gr[i]-=dt;S.off[i]+=dt;S.jb[i]-=dt;
+      if(I.j>S.jd[i]){S.jd[i]=I.j;S.jb[i]=.13}
+      let x=cl(+I.x||0,-1,1),z=cl(+I.z||0,-1,1);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
+      const ground=S.gr[i]>0;hold[i]=I.g&&ground?1:0;
+      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?9:32):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
+      if(S.jb[i]>0&&ground){v[1]=Math.max(JUMP,v[1]);S.gr[i]=0;S.jb[i]=0;hold[i]=0;emit('jump',{i})}
+      // hanging: hold jump to climb the chain, then pop up over the edge
+      const d=sub(S.p[o],p);if(I.c&&!ground&&S.off[i]>.35&&d[1]>.6&&S.gr[o]>0&&len(d)>S.len*.8){reel=true;S.len=Math.max(MIN,S.len-3*dt);
+        const roof=near.some(({c,A})=>hit([p[0],p[1]+1,p[2]],.7,c,A)||hit([p[0],p[1]+2,p[2]],.7,c,A));
+        if(roof){const c=S.n[i?NODES-3:2],hx=c[0]-p[0],hz=c[2]-p[2],h=Math.hypot(hx,hz)||1;v[0]+=hx/h*22*dt;v[2]+=hz/h*22*dt} // stuck under a ledge: follow the chain out
+        else if(S.len<=MIN+.02&&S.pop<=0){const h=Math.hypot(d[0],d[2])||1;v[1]=10.5;v[0]=d[0]/h*3.5;v[2]=d[2]/h*3.5;S.pop=1.1;S.popper=i;S.len=4;S.saves[o]++;emit('save',{i:o})}}
+      if(S.pop>.35&&S.popper===i){const h=Math.hypot(d[0],d[2]);if(S.pop>.92)v[1]=10.5;if(h>.5&&p[1]>S.p[o][1]-1.2){v[0]+=d[0]/h*26*dt;v[2]+=d[2]/h*26*dt}} // help over the edge
+      for(const w of winds){const l=local(w.sec,p),a=windAt(w,S.t);if(a&&l[0]>w.x0&&l[0]<w.x1&&l[1]>l[0]*.1-1&&l[1]<l[0]*.1+7&&Math.abs(l[2])<8&&!(l[2]<.5&&w.cover.some(x=>Math.abs(l[0]-x)<2.4))){const d=rot(qAxis(0,1,0,-w.sec*Math.PI/2),[0,0,1]),k=a*(hold[i]?.25:1)*dt;v[0]+=d[0]*k;v[2]+=d[2]*k}}
+      v[1]-=G*dt;const sp=len(v);if(sp>32)for(let k=0;k<3;k++)v[k]*=32/sp;
+      for(let k=0;k<3;k++)p[k]+=v[k]*dt;
+      for(const{c,A,B}of near){const H=hit(p,R,c,A);if(!H)continue;const n=H.n;for(let k=0;k<3;k++)p[k]+=n[k]*H.d;
+        let sv=[0,0,0];if(c.at){sv=mul(sub(add(A.p,rot(A.q,H.near)),add(B.p,rot(B.q,H.near))),1/dt);if(len(sv)>40)sv=[0,0,0]}
+        let rv=sub(v,sv);const vn=dot(rv,n);
+        if(vn<0){const e=vn<-3?(c.knock?.45:.22):0;rv=sub(rv,mul(n,vn*(1+e)));if(vn<-5)emit('bump',{f:Math.min(1,-vn/20)})}
+        if(n[1]>.45&&vn<2){S.gr[i]=.1;S.off[i]=0;S['slip'+i]=c.mat==='butter'?1:0;const slip=c.mat==='butter',g=GRIP[c.mat]||.5,mu=I.g?(slip?2.5:16):l>0?g*.4:(slip?.05:g+1.3),k=Math.exp(-mu*dt),nn=dot(rv,n),tan=sub(rv,mul(n,nn));rv=add(mul(tan,k),mul(n,nn));
+          if(c.pad!==undefined&&n[1]>.7)pads[i]=c.pad;if(c.launch&&n[1]>.7)lp[i]=c}
+        const nv=add(rv,sv);v[0]=nv[0];v[1]=nv[1];v[2]=nv[2]}
+      const m=ROOM-R;for(const k of[0,2]){if(p[k]>m){p[k]=m;v[k]=-Math.abs(v[k])*.4}if(p[k]<-m){p[k]=-m;v[k]=Math.abs(v[k])*.4}}
     }
-    if(onLaunch){if(!S.launch)emit('arm',{});S.launch+=dt;if(S.launch>.8){const d=rot(qAxis(0,1,0,-onLaunch.sec*Math.PI/2),[1,0,0]);const sp=(onLaunch.launch[0]-local(onLaunch.sec,S.p)[0])/1.1;S.v=[d[0]*sp,onLaunch.launch[1],d[2]*sp];S.launch=0;S.ground=0;emit('launch',{})}}else S.launch=0;
-    const m=ROOM-R;for(const k of[0,2]){if(S.p[k]>m){S.p[k]=m;S.v[k]=-Math.abs(S.v[k])*.4}if(S.p[k]<-m){S.p[k]=-m;S.v[k]=Math.abs(S.v[k])*.4}}
-    S.best=Math.max(S.best,S.p[1]-R);
-    if(support&&!support.at&&!support.launch&&len(S.v)<1){S.restT+=dt;if(S.restT>.8)S.rest=add(S.p,[0,.3,0])}else S.restT=0;
-    const oy=origin(S.cp)[1];
-    if(S.mode==='check'){if(S.p[1]<oy-5){S.falls++;const b=guilty();if(b>=0)S.blame[b]++;S.dead=.9;emit('fall',{i:b,d:0})}}
-    else{ // no mercy: count a fall when you land far below where you were
-      if(S.ground>0){if(S.high!==undefined&&S.high-S.p[1]>4){S.falls++;const b=guilty();if(b>=0)S.blame[b]++;emit('fall',{i:b,d:Math.round(S.high-S.p[1])})}S.high=S.p[1]}
-      if(S.ground>0&&support&&support.floor)S.cp=0}
+    if(!reel)S.len=Math.min(LEN,S.len+5*dt);
+    // the two balls bump each other
+    {const d=sub(S.p[1],S.p[0]),l=len(d)||1e-6;if(l<2*R){const n=mul(d,1/l),w0=hold[0]?.1:1,w1=hold[1]?.1:1,q=(2*R-l)/(w0+w1);for(let k=0;k<3;k++){S.p[0][k]-=n[k]*q*w0;S.p[1][k]+=n[k]*q*w1}const vn=dot(sub(S.v[1],S.v[0]),n);if(vn<0){const j=-vn*1.4/(w0+w1);for(let k=0;k<3;k++){S.v[0][k]-=n[k]*j*w0;S.v[1][k]+=n[k]*j*w1}if(vn<-4)emit('clack',{})}}}
+    chain(dt,near,hold);
+    // toaster: it takes the weight of both
+    if(lp[0]&&lp[1]){if(!S.launch)emit('arm',{});S.launch+=dt;if(S.launch>.7){for(let i=0;i<2;i++){const c=lp[i],d=rot(qAxis(0,1,0,-c.sec*Math.PI/2),[1,0,0]),sp=(c.launch[0]-local(c.sec,S.p[i])[0])/1.45;S.v[i]=[d[0]*sp,c.launch[1],d[2]*sp];S.gr[i]=0}for(const n of S.nv){n[0]=S.v[0][0];n[1]=S.v[0][1];n[2]=S.v[0][2]}S.launch=0;emit('launch',{})}}else{S.launch=0;if((lp[0]||lp[1])&&S.need<=0){S.need=6;emit('need',{})}}
+    // cushions count once both of you are on one
+    if(pads[0]>=0&&pads[0]===pads[1]){const n=pads[0];S.cur=n;if(n>S.best){S.best=n;const saved=S.mode==='easy'||S.mode==='hard'&&n%3===0;if(saved)S.cp=n;emit('check',{n,saved});if(n===12){S.done=true;emit('win',{});return}}}
+    // falls
+    const top=Math.max(S.p[0][1],S.p[1][1]),oy=origin(S.cp)[1],first=S.off[0]>S.off[1]?0:1;
+    if(S.gr[0]>0||S.gr[1]>0){const y=S.gr[0]>0&&S.gr[1]>0?Math.max(S.p[0][1],S.p[1][1]):S.gr[0]>0?S.p[0][1]:S.p[1][1];if(S.high-y>4&&S.gr[0]>0&&S.gr[1]>0){S.falls++;const b=S.fell??first;S.blame[b]++;emit('fall',{i:b,d:Math.round(S.high-y)});S.high=y;if(S.mode!=='mercy'&&y<oy+1.5)S.dead=1}else if(y>S.high||S.high-y<1.5)S.high=y;if(S.gr[0]>0&&S.gr[1]>0)S.fell=null}
+    if(S.fell==null&&S.gr[0]<0&&S.gr[1]<0&&Math.max(S.off[0],S.off[1])>.9)S.fell=first;
+    if(S.mode!=='mercy'&&top<oy-4){S.falls++;const b=S.fell??first;S.blame[b]++;S.dead=.7;S.fell=null;emit('fall',{i:b,d:Math.round(Math.max(0,S.high-top))})}
   }
-  let acc=0;S.advance=dt=>{acc+=Math.min(dt,.25);while(acc>=1/120){acc-=1/120;step(1/120)}};S.step=step;
-  return S}
-root.Sim={R,ROOM,CORNER,TOP,NAMES,RISE,BURST,colliders,winds,paths,origin,toWorld,local,pose,windAt,create};
+  function chain(dt,near,hold){
+    const N=NODES,P=[S.p[0],...S.n,S.p[1]],old=P.map(p=>p.slice()),W=P.map((_,i)=>i===0?(hold[0]?.02:1):i===N+1?(hold[1]?.02:1):24),L=S.len/(N+1);
+    for(let i=0;i<N;i++){const v=S.nv[i],p=S.n[i];v[1]-=G*dt;for(let k=0;k<3;k++)p[k]+=v[k]*dt}
+    const pull=(a,b,l)=>{const d=sub(P[b],P[a]),m=len(d);if(m<=l||m<1e-6)return;const w=W[a]+W[b],q=(m-l)/m/w;for(let k=0;k<3;k++){P[a][k]+=d[k]*q*W[a];P[b][k]-=d[k]*q*W[b]}};
+    for(let it=0;it<20;it++){
+      if(it&1)for(let i=0;i<=N;i++)pull(i,i+1,L);else for(let i=N;i>=0;i--)pull(i,i+1,L);
+      if(it%2===0)pull(0,N+1,S.len);
+      if(it%5===4||it===19)for(let i=1;i<=N;i++)for(const{c,A}of near){const H=hit(P[i],.14,c,A);if(H)for(let k=0;k<3;k++)P[i][k]+=H.n[k]*H.d}}
+    pull(0,N+1,S.len);
+    let worst=0;for(let i=0;i<=N;i++)worst=Math.max(worst,len(sub(P[i+1],P[i]))/L);
+    for(let i=0;i<N;i++){const v=mul(sub(P[i+1],old[i+1]),.998/dt);const m=len(v),q=m>30?30/m:1;S.nv[i]=mul(v,q)}
+    for(let b=0;b<2;b++){const j=b?N+1:0;for(let k=0;k<3;k++)S.v[b][k]+=cl((P[j][k]-old[j][k])/dt,-14,14)}
+    // hopelessly snagged: let the chain slip free
+    S.snag=worst>1.9?S.snag+dt:0;if(S.snag>.5){straight();S.snag=0;emit('unsnag',{})}
+  }
+  let acc=0;const advance=dt=>{acc+=Math.min(dt,.25);while(acc>=1/120){acc-=1/120;step(1/120)}};
+  const api={S,ev,step,advance,reset,place,load:o=>{for(const k in o)S[k]=o[k]},save:()=>JSON.parse(JSON.stringify(S,(k,v)=>typeof v==='number'?Math.round(v*1e4)/1e4:v))};
+  return api}
+const blank=()=>({x:0,z:0,g:0,c:0,j:0});
+root.Sim={R,ROOM,CORNER,TOP,NAMES,RISE,LEN,NODES,blank,colliders,winds,paths,origin,toWorld,local,pose,windAt,create};
 })(typeof window!=='undefined'?window:globalThis);

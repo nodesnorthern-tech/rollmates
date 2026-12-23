@@ -1,32 +1,48 @@
-// A bot plays every section with two alternating hamsters. Usage: node test.js [section]
+// Two chained bots play every section, and the chain rules are checked. Usage: node test.js [section]
 require('./sim.js');const Sim=globalThis.Sim,only=process.argv[2];let bad=0;
-function tryIt(i,seed,log){const S=Sim.create({start:i});S.t=seed*1.37;S.ev=[];let k=0,who=0,next=0,T=0,jumpAt=-1;const P=Sim.paths[i];
-  while(T<75){T+=1/120;S.step(1/120);if(S.dead||S.falls)return{ok:false,T,x:Sim.local(i,S.p),k,why:S.ev.at(-1).k};if(S.cp>i)return{ok:true,T};
-    const l=Sim.local(i,S.p),w=P[Math.min(k,P.length-1)],sp=w[3]||5;
-    if(i===10&&S.ground>0)for(const c of Sim.colliders)if(c.look==='sweep'){const g=c=>{const A=c.at(S.t+.3),B=Sim.local(10,A.p),q=A.q,a=c.at(S.t).p;const rel=[S.p[0]+S.v[0]*.3-a[0],0,S.p[2]+S.v[2]*.3-a[2]];const ax=[1-2*(q[1]*q[1]+q[2]*q[2]),0,2*(q[0]*q[2]-q[1]*q[3])];const al=rel[0]*ax[0]+rel[2]*ax[2];return Math.abs(al)<6.2?Math.abs(rel[0]*ax[2]-rel[2]*ax[0]):9};if(g(c)<1){S.jump(0);S.jump(1);break}}
-    // jump kinds: 1 at an edge, 2 and 3 wait for the swinging lamp ahead to line up
-    let hold=false;
-    if(w[2]>=2){const tx=P[k+1][0],lamps=Sim.colliders.filter(c=>c.sec===i&&c.swing),find=x=>lamps.find(c=>Math.abs(Sim.local(i,c.at(0).p)[0]-x)<1),nx=find(tx),me=find(w[0]),z=c=>c?Sim.local(i,c.at(S.t+.55).p)[2]:0;const myz=me?Sim.local(i,c0(me,S.t))[2]:0;
-      const edge=(me?w[0]+1.9:w[0]);const lined=Math.abs(z(nx)-l[2])<1.5;hold=!lined;
-      if(l[0]>w[0]-1&&lined)S.go=1;const tgt=S.go?[tx,z(nx)]:[w[0],me?myz:0];
-      if(S.go&&l[0]>edge-.3&&S.ground>0){S.jump(0);S.jump(1);S.go=0;k++;continue}
-      steer(tgt,S.go?6:sp)}
-    else{if(w[2]===1&&l[0]>w[0]-.2&&S.ground>0){S.jump(0);S.jump(1);k++;continue}
-      if(!w[2]&&Math.hypot(l[0]-w[0],l[2]-w[1])<1.1||!w[2]&&l[0]>w[0]+.6){k++;continue}
-      steer([w[0]+(w[2]?2:0),w[1]],sp)}
-    function steer(t,sp){if(T<next)return;if(S.ground<=0)sp=Math.max(sp,6.5);
-      if(i===4){const c=Sim.colliders.filter(c=>c.sec===4&&c.look==='can').map(c=>Sim.local(4,c.at(S.t).p)).filter(p=>p[0]>l[0]-1.5&&p[0]<l[0]+13).sort((a,b)=>a[0]-b[0])[0];if(c&&l[0]<50)t=[l[0]+4,c[2]>1?-1.7:c[2]<-1?1.7:2.9];}
-let dx=t[0]-l[0],dz=t[1]-l[2],d=Math.hypot(dx,dz)||1;const v=Sim.local(i,[S.p[0]+S.v[0],S.p[1],S.p[2]+S.v[2]]);const vx=v[0]-l[0],vz=v[2]-l[2],s=Math.min(sp,d*2.2),ex=dx/d*s-vx,ez=dz/d*s-vz;
-      if(Math.hypot(ex,ez)>.7){const a=-0+i*Math.PI/2,c=Math.cos(a),n=Math.sin(a);S.push(who,c*ex-n*ez,n*ex+c*ez);who=1-who;next=T+.12}}}
-  return{ok:false,T,x:Sim.local(i,S.p),k,why:'time'}}
-function c0(c,t){return c.at(t).p}
-for(let i=0;i<12;i++){if(only!==undefined&&+only!==i)continue;let ok=0,ts=0,f=[];for(let s=0;s<12;s++){const r=tryIt(i,s);if(r.ok){ok++;ts+=r.T}else f.push(r.why+'@'+r.x.map(v=>v.toFixed(1))+' wp'+r.k)}
-  console.log(`${i+1}. ${Sim.NAMES[i]}: ${ok}/12, ${ok?(ts/ok).toFixed(1)+'s':'-'}`,f.slice(0,3).join(' | '));if(!ok)bad++}
-// rules
-const t=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)bad++};
-let S=Sim.create();for(let i=0;i<60;i++)S.step(1/120);const run=n=>{for(let i=0;i<n;i++)S.step(1/120)};
-S.jump(0);run(12);S.jump(1);let top=0;for(let i=0;i<100;i++){S.step(1/120);top=Math.max(top,S.p[1])}t('jumps 0.1s apart make a full jump',top>2.8);
-run(120);S.jump(0);run(60);S.jump(1);top=0;for(let i=0;i<60;i++){S.step(1/120);top=Math.max(top,S.p[1])}t('jumps 0.5s apart stay small',top<1.6);
-for(let i=0;i<4;i++)S.push(0,1,0);t('four shoves alone do not burst',!S.dead);S.push(1,-1,0);S.push(0,1,0);t('partner resets the cracks',S.streak===1);for(let i=0;i<4;i++)S.push(0,1,0);t('five in a row burst and blame hamster 1',S.dead>0&&S.popped[0]===1);run(240);t('respawns after a burst',!S.dead);
-S=Sim.create({mode:'mercy',start:4});S.v=[0,0,0];S.p=[20,40,0];run(700);t('no mercy: you land and stay down',S.p[1]<12&&!S.dead&&S.falls<=1);
+function tryIt(sec,seed,log){const g=Sim.create({start:sec,mode:'easy'}),S=g.S;S.t=seed*1.37;const k=[0,0],P=Sim.paths[sec],go=[0,0];let T=0;
+  const lamps=Sim.colliders.filter(c=>c.sec===sec&&c.swing),lz=(x,t)=>{const c=lamps.find(c=>Math.abs(Sim.local(sec,c.p)[0]-x)<1.2);return c?Sim.local(sec,c.at(t).p)[2]:null};
+  while(T<70){T+=1/120;const L=S.p.map(p=>Sim.local(sec,p));
+    const lead=seed%2,order=[lead,1-lead];
+    for(const i of order){const I=S.in[i],l=L[i],o=L[1-i],w=P[Math.min(k[i],P.length-1)],first=i===lead;let tx=w[0],tz=w[1],sp=w[3]||(w[2]===1?9:6.5);I.g=0;I.c=0;
+      const pv=Sim.local(sec,[S.p[i][0]+S.v[i][0],S.p[i][1],S.p[i][2]+S.v[i][2]]),vx=pv[0]-l[0],vz=pv[2]-l[2],air=S.gr[i]<=0;
+      if(!air&&k[i]>0&&P[k[i]-1]&&P[k[i]-1][2]>0&&P[k[i]-1][2]<3&&l[0]<P[k[i]-1][0]-.6){k[i]--;go[i]=0;continue}
+      const act=w[2]||0;let hold=false;const pw=P[k[i]-1]||[0,0],u=Math.max(0,Math.min(1,(l[0]+1.2-pw[0])/(w[0]-pw[0])));if(sec!==8&&sec!==10&&!air)tz=pw[1]+(w[1]-pw[1])*u;
+      if(act===1||act===2){tx=w[0]+2;const here=lz(w[0],S.t),nx=P[k[i]+1]?lz(P[k[i]+1][0],S.t+.55):null,edge=act===2&&here!==null?w[0]+1.9:here!==null?w[0]+1.9:w[0];
+        if(here!==null)tz=here;const near=(o[0]>l[0]-3&&S.gr[1-i]>0&&k[1-i]===k[i])||k[1-i]>k[i];
+        if(!go[i]){if(!near&&(first||k[1-i]<k[i])&&l[0]>edge-3){hold=true}else if(act===2&&!(k[1-i]>k[i])&&nx!==null&&Math.abs(nx-l[2])>1.6){tx=edge-2.2;sp=3}else if(l[0]>edge-3.5)go[i]=1;else if(l[0]<edge-3.5)tx=edge}
+        if(go[i]){sp=9;if(nx!==null&&act===2)tz=nx;if(l[0]>edge-.25&&!air){I.j++;go[i]=0;k[i]++;continue}}}
+      else if(act===4){const wi=Sim.winds[0],ph=S.t%(wi.on+wi.off);if(Math.abs(l[0]-w[0])<1.3){if(ph<.25)k[i]++;else{hold=true}}else sp=8.5}
+      else if(act===3){if(Math.abs(l[0]-w[0])<1)hold=true;if(l[1]>5)k[i]++}
+      else if(l[0]>w[0]-.6&&!air||l[0]>w[0]+.5){k[i]++;continue}
+      if(sec===4&&l[0]<49){const c=Sim.colliders.filter(c=>c.sec===4&&c.look==='can').map(c=>Sim.local(4,c.at(S.t).p)).filter(p=>p[0]>l[0]-2&&p[0]<Math.max(l[0],o[0])+15).sort((a,b)=>a[0]-b[0])[0];tx=l[0]+4;tz=c?(c[2]>1?-1.7:c[2]<-1?1.7:2.9):tz}
+      if(sec===10&&!air)for(const c of Sim.colliders)if(c.look==='sweep'){const A=c.at(S.t+.22),q=A.q,rx=S.p[i][0]+S.v[i][0]*.22-A.p[0],rz=S.p[i][2]+S.v[i][2]*.22-A.p[2],ax=1-2*(q[1]*q[1]+q[2]*q[2]),az=2*(q[0]*q[2]-q[1]*q[3]);if(Math.abs(S.p[i][1]-A.p[1])<1.5&&Math.abs(rx*ax+rz*az)<6&&Math.abs(rx*az-rz*ax)<.9){I.j++;break}}
+      // stay within reach of the partner
+      if(!air&&!go[i]&&l[0]-o[0]>3.2&&!act)hold=true;if(!first&&!air&&!go[i]&&o[0]-l[0]<1.7&&o[0]>l[0]&&!act&&Math.abs(o[2]-l[2])<1.5){if(o[0]-l[0]<1.7)hold=true;else sp=3.5}if(!first&&!air&&!go[i]&&act&&sec!==1&&o[0]-l[0]<1.7&&o[0]>=l[0]-.3&&k[1-i]<=k[i]&&l[0]>2)hold=true;
+      if(!air&&S.gr[1-i]<=0&&S.off[1-i]>.8&&o[1]<l[1]-1.5)I.g=1;if(air&&S.off[i]>.6&&o[1]>l[1]+1)I.c=1;
+      if(hold){I.x=I.z=0;I.g=1;continue}
+      if(air)sp=Math.max(sp,8.5);let dx=tx-l[0],dz=tz-l[2],d=Math.hypot(dx,dz)||1,s=act||air?sp:Math.min(sp,d*3+1.5),ex=dx/d*s-vx,ez=dz/d*s*1.0-vz;ez=Math.max(-5,Math.min(5,dz*3.5))-vz;if(d>2&&!air)ex=s*(Math.abs(dz)>1?.5:1)-vx;
+      const a=sec*Math.PI/2,c=Math.cos(a),n=Math.sin(a),m=Math.max(.35,Math.hypot(ex,ez));I.x=(c*ex-n*ez)/m;I.z=(n*ex+c*ez)/m}
+    g.step(1/120);if(log&&Math.round(T*120)%36===0)console.log(T.toFixed(1),L.map(l=>l.map(v=>v.toFixed(1)).join(',')).join(' | '),k.join('/'),S.gr.map(x=>x>0?'g':'-').join(''));
+    if(S.p.flat().some(v=>!isFinite(v)))return{why:'NaN',T,L,k};
+    if(S.cur>sec||S.best>sec)return{ok:true,T};if(S.dead||sec===0&&S.falls)return{ok:false,T,L,k,why:'fall'}}
+  return{ok:false,T,L:S.p.map(p=>Sim.local(sec,p)),k,why:'time'}}
+if(process.argv[3]!==undefined){console.log(tryIt(+only,+process.argv[3],1));process.exit()}
+const tot=[];for(let i=0;i<12;i++){if(only!==undefined&&+only!==i)continue;let ok=0,ts=0,f=[];for(let s=0;s<10;s++){const r=tryIt(i,s);if(r.ok){ok++;ts+=r.T}else f.push(r.why+' '+r.L.map(l=>l.map(v=>v.toFixed(0)).join(',')).join('/')+' wp'+r.k)}
+  console.log(`${i+1}. ${Sim.NAMES[i]}: ${ok}/10, ${ok?(ts/ok).toFixed(1)+'s':'-'}`,f.slice(0,3).join(' ; '));if(!ok)bad++}
+const t=(n,c,x='')=>{console.log((c?'ok   ':'FAIL ')+n,x);if(!c)bad++};
+const run=(g,s,f)=>{for(let i=0;i<s*120;i++){g.step(1/120);f&&f()}},dist=S=>Math.hypot(...S.p[0].map((v,k)=>v-S.p[1][k]));
+let g=Sim.create({mode:'easy'}),S=g.S,m=0;S.in[0].x=1;S.in[1].x=-1;run(g,3,()=>m=Math.max(m,dist(S)));t('pulling apart never stretches the chain past its length',m<Sim.LEN*1.04,m.toFixed(2));
+// hanging off the first cushion of section 4
+g=Sim.create({mode:'easy',start:3});S=g.S;run(g,.3);const edge=Sim.toWorld(3,[0,.9,-4.2]).p,out=Sim.toWorld(3,[0,.9,-6.6]).p;S.p=[edge.slice(),out.slice()];S.v=[[0,0,0],[0,0,0]];S.n=S.n.map((_,k)=>edge.map((v,j)=>v+(out[j]-v)*(k+1)/9));S.nv=S.n.map(()=>[0,0,0]);S.in[0].g=1;run(g,4);
+t('a gripping partner holds the hanging one',!S.dead&&S.p[0][1]>S.p[1][1]+3,S.p.map(p=>p[1].toFixed(1)).join('/'));S.in[1].c=1;let up=0;run(g,6,()=>{if(S.gr[1]>0&&S.p[1][1]>S.p[0][1]-.3)up=1;if(up)S.in[1].c=0});t('holding jump climbs back up',up&&S.saves[0]>=1&&!S.dead,S.p.map(p=>p[1].toFixed(1)).join('/'));
+g=Sim.create({mode:'easy',start:3});S=g.S;S.p=[edge.slice(),out.slice()];S.n=S.n.map((_,k)=>edge.map((v,j)=>v+(out[j]-v)*(k+1)/9));S.nv=S.n.map(()=>[0,0,0]);run(g,4);t('without grip you both go',S.falls>=1);
+const at=(S,sec,l)=>{S.p=[l,[l[0],l[1],l[2]+2]].map(q=>Sim.toWorld(sec,q).p);S.n=S.n.map((_,k)=>S.p[0].map((v,j)=>v+(S.p[1][j]-v)*(k+1)/9));S.nv=S.n.map(()=>[0,0,0]);S.v=[[0,0,0],[0,0,0]]};
+const pad=n=>{const o=Sim.origin(n),a=n*Math.PI/2;return[0,1].map(i=>[o[0]-Math.sin(a)*(i*2-1),o[1]+1,o[2]+Math.cos(a)*(i*2-1)])},put=(S,n)=>{S.p=pad(n);S.n=S.n.map((_,k)=>S.p[0].map((v,j)=>v+(S.p[1][j]-v)*(k+1)/9));S.nv=S.n.map(()=>[0,0,0]);S.v=[[0,0,0],[0,0,0]]};
+g=Sim.create({mode:'hard'});S=g.S;put(S,2);run(g,1);const c2=S.cp;put(S,3);run(g,1);t('Difficult saves only at every third cushion',c2===0&&S.cp===3,c2+' then '+S.cp);
+put(S,5);run(g,1);at(S,5,[20,-2,20]);run(g,4);t('a fall puts you back at the last save',S.falls===1&&S.p[0][1]>Sim.origin(3)[1]&&Math.abs(S.p[0][1]-Sim.origin(3)[1])<1.5,S.falls+' falls');
+g=Sim.create({mode:'hard'});S=g.S;put(S,1);run(g,1);at(S,1,[20,-3,20]);run(g,4);t('an early fall to the floor puts you back at the start',S.falls===1&&Math.hypot(S.p[0][0]-Sim.origin(0)[0],S.p[0][2]-Sim.origin(0)[2])<3,S.falls+' falls');
+g=Sim.create({mode:'mercy'});S=g.S;put(S,4);run(g,1);at(S,4,[20,-3,20]);run(g,5);t('No mercy leaves you on the floor',S.cp===0&&!S.dead&&S.falls===1&&S.p[0][1]<2,S.p[0][1].toFixed(1));
+g=Sim.create({mode:'hard'});S=g.S;put(S,12);run(g,1);t('both on the last cushion wins',S.done);
+const s0=Date.now();g=Sim.create({});run(g,20);t('fast enough to replay online',Date.now()-s0<2500,(Date.now()-s0)/2400+' ms a step');
 process.exit(bad?1:0);

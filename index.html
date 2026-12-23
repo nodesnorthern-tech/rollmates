@@ -30,8 +30,7 @@ label{display:block;font-size:15px}
 #hud>div{position:absolute}
 #height{left:20px;top:16px;font-size:34px}#height small{display:block;font-size:16px}
 #clock{white-space:pre;right:20px;top:16px;text-align:right}
-#cracks{left:50%;top:16px;transform:translateX(-50%);text-align:center}
-#pips{display:flex;gap:6px;justify-content:center;margin-bottom:4px}#pips i{width:26px;height:14px;border-radius:7px;background:#fff6;border:2px solid #3b2417}
+#tip{left:50%;top:22%;transform:translateX(-50%);width:min(900px,94vw);text-align:center;font-size:clamp(20px,3vw,32px);color:#ffd95e}
 #say{left:50%;bottom:70px;transform:translateX(-50%);text-align:center;font-size:clamp(20px,3vw,34px);width:min(900px,94vw);transition:opacity .3s}
 #help{left:20px;bottom:16px;font:900 14px/1.4 Nunito,sans-serif}
 #ver{position:fixed;right:14px;bottom:10px;z-index:5;color:#fff;text-shadow:0 1px 3px #3b2417}#ver button{margin-left:10px}
@@ -41,18 +40,18 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="height"><span id="m">0 cm</span><small id="where"></small></div>
-  <div id="cracks"><div id="pips"><i></i><i></i><i></i><i></i><i></i></div><span id="hog"></span></div>
+  <div id="tip"></div>
   <div id="clock"></div><div id="say" role="status"></div>
-  <div id="help">WASD shove, Space jump together, Shift brake together<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse</div>
+  <div id="help">WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse</div>
 </div>
 <div class="panel" id="home"><div class="card">
-  <h1>Rollmates</h1><p>Two hamsters. One ball. A very tall, very messy house.</p>
+  <h1>Rollmates</h1><p>Two hamsters, chained together. A very tall, very messy house.</p>
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label>
   <div class="row"><button class="main" id="create">Create a room</button></div>
   <div class="row"><input id="joincode" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="join">Join room</button></div>
   <div class="row"><button id="solo">Practice alone</button><button id="local">Share one keyboard</button></div>
   <p id="msg" role="status"></p>
-  <p class="keys"><b>Tap</b> WASD to shove the ball. <b>Take turns:</b> five shoves in a row by one hamster and it bursts. Press <b>Space together</b> to jump, hold <b>Shift together</b> to brake.</p>
+  <p class="keys"><b>WASD</b> rolls, <b>Space</b> jumps, <b>Shift</b> holds on. If your partner falls, <b>hold Shift</b> or you go too. If you are the one dangling, <b>hold Space</b> to climb back up.</p>
 </div></div>
 <div class="panel" id="lobby" hidden><div class="card">
   <h2 id="ltitle"></h2>
@@ -65,6 +64,6 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
 </div></div>
 <div id="ver"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="sim.js?v=1.0"></script>
-<script type="module" src="game.js?v=1.0"></script>
+<script src="sim.js?v=2.0"></script>
+<script type="module" src="game.js?v=2.0"></script>
 </body></html>

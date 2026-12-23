@@ -1,21 +1,22 @@
 # Rollmates
 
-Two hamsters share one ball and climb a giant messy house together, online, from different computers. It should be frustrating in a funny way: every failure is somebody's fault.
+Two hamsters, chained together, climb a giant messy house together, online, from different computers. It should be frustrating in a funny way: every failure is somebody's fault.
 
 - **Goal:** a first full climb of 20 to 30 minutes for two beginners, 12 sections, playable from a link.
 - **Not a goal:** more than two players, accounts, leaderboards, phones.
 - **Would be a failure:** a section that cannot be beaten, or a fall that feels like a bug.
 
-## Rules
-- Each WASD press gives the ball one shove, relative to that player's own camera.
-- Five shoves in a row from one player without the other bursts the ball.
-- A full jump needs both players to press space at nearly the same moment. Alone it is a tiny hop.
-- Shift brakes. It only grips properly when both hold it.
-- Checkpoints: falling returns you to the last corner. No mercy: you land where you fall, and a burst returns you to the last place you rested.
-- Falls and bursts are blamed on somebody, and the end screen shows the totals.
+## Rules (version 2, after the shared ball turned out not to be fun)
+- Each player has a ball. A physical chain joins them: it collides with the scenery, snags, and drags.
+- WASD rolls, Space jumps, Shift grips the ground.
+- A hanging player holds Space to climb the chain, which only works while the partner is on solid ground.
+- The toaster and the cushions need both players.
+- Kind saves at every cushion, Difficult at every third, No mercy never.
+- Falls are blamed on whoever left the ground first; rescues are counted too.
+- The joining player's own ball is predicted locally and corrected by the host, so it answers at once.
 
 ## Approaches
-1. **Chosen:** one browser runs the physics and the other mirrors it over a direct connection. Always in agreement and free, but the joining player feels their network delay.
+1. **Chosen:** one browser runs the physics and the other mirrors it over a direct connection. Always in agreement and free.
 2. Physics on both computers: no delay, but the balls drift apart.
 3. A game server: fairest, but it costs money and needs upkeep.
 
