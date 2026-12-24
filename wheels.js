@@ -85,13 +85,13 @@ const norm=(v,f)=>{const l=len(v);return l>1e-6?mul(v,1/l):f},cross=(a,b)=>[a[1]
 
 function create(opt={}){
   const map=maps[opt.map]?opt.map:0,world=maps[map].world,{colliders,origin,local,dyns,drafts}=world;
-  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],w:[0,0],in:[Sim.blank(),Sim.blank()],jd:[0,0],gr:[0,0],off:[0,0],k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,fell:null,water:-9};
+  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,base:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],w:[0,0],in:[Sim.blank(),Sim.blank()],jd:[0,0],gr:[0,0],off:[0,0],k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,fell:null,water:-9};
   const ev=[],emit=(k,o)=>ev.push({k,...o});place();
   function place(){const t=S.cp*Math.PI/2,s=[-Math.sin(t),0,Math.cos(t)],f=[Math.cos(t),0,Math.sin(t)],o=add(origin(S.cp),[0,WR+.15,0]);S.p=[-1,1].map(k=>add(add(o,mul(s,k*AX/2)),mul(f,-2)));S.v=[[0,0,0],[0,0,0]];S.w=[0,0];S.gr=[0,0];S.dead=0;S.high=o[1];S.cur=S.cp;S.fell=null;S.water=o[1]-9;dyns.forEach((d,i)=>{S.k[i]=S.k0[i]=d.init;S.kv[i]=0})}
-  const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});place();emit('spawn',{})};
+  const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});if(S.mode==='flood'){S.cp=S.best=S.base;S.clock=0}place();emit('spawn',{})};
   const surf=(c,A,B,l,dt)=>{let s=[0,0,0];if(c.at){s=mul(sub(add(A.p,rot(A.q,l)),add(B.p,rot(B.q,l))),1/dt);if(len(s)>40)s=[0,0,0]}if(c.belt)s=add(s,rot(A.q,c.belt));return s};
   function step(dt){
-    S.t+=dt;if(S.done)return;S.clock+=dt;if(S.dead>0){if((S.dead-=dt)<=0){place();emit('spawn',{})}return}
+    S.t+=dt;if(S.done)return;S.clock+=dt;if(S.dead>0){if((S.dead-=dt)<=0){place();if(S.mode==='flood')S.clock=0;emit('spawn',{})}return}
     const mid=mul(add(S.p[0],S.p[1]),.5),near=[],prev={k:S.k0};
     for(const c of colliders){if(c.on&&!c.on(S.t))continue;const m=c.at?12:0,d=sub(mid,c.p);if(dot(d,d)<(c.rad+4+m)**2){const A=pose(c,S.t,S);if(c.at){const e=sub(mid,A.p);if(dot(e,e)>(c.rad+4)**2)continue}near.push({c,A,B:c.at?pose(c,S.t-dt,prev):A})}}
     const pads=[-1,-1],T=Sim.freshTouch();
@@ -114,9 +114,9 @@ function create(opt={}){
     {const a=S.in[0],b=S.in[1];if(!a.g&&!b.g&&a.x&&Math.sign(a.x)===Math.sign(b.x)){const d=(S.w[1]-S.w[0])/2*(1-Math.exp(-EVEN*dt));S.w[0]+=d;S.w[1]-=d}}
     for(let i=0;i<2;i++){
       const I=S.in[i],want=I.g?0:cl(Math.round(+I.x||0),-1,1),mine=hits.filter(h=>h.i===i),down=mine.filter(h=>h.H.n[1]>.35);
-      const goal=want*VM,rate=I.g?BRAKE:want?(want*S.w[i]<0?BRAKE:ACC):0;if(rate)S.w[i]+=cl(goal-S.w[i],-rate*dt,rate*dt);
+      const goal=want*VM,rate=I.g?BRAKE:want?(want*S.w[i]<0?BRAKE:want*S.w[i]>VM?0:ACC):0;if(rate)S.w[i]+=cl(goal-S.w[i],-rate*dt,rate*dt);
       for(const h of mine){const{c}=h.N,n=h.H.n,f=norm(cross(n,ax),null);if(!f)continue;const lat=cross(f,n),v=S.v[i],rv=sub(v,h.s),B=(MU[c.mat]??1.4)*G*dt/Math.max(1,down.length)*Math.max(.35,n[1]);
-        let a=dot(rv,f),b=-dot(rv,lat);if(!want&&!I.g){S.w[i]=a;a=cl(-a,-2.2*dt,2.2*dt)}else a=S.w[i]-a;const m=Math.hypot(a,b);if(m>B){a*=B/m;b*=B/m}for(let k=0;k<3;k++)v[k]+=f[k]*a+lat[k]*b;
+        let a=dot(rv,f),b=-dot(rv,lat);if(!I.g&&(!want||want*a>VM)){S.w[i]=a;a=cl(-a,-(want?.6:2.2)*dt,(want?.6:2.2)*dt)}else a=S.w[i]-a;const m=Math.hypot(a,b);if(m>B){a*=B/m;b*=B/m}for(let k=0;k<3;k++)v[k]+=f[k]*a+lat[k]*b;
         if(n[1]>.45){S.gr[i]=.1;S.off[i]=0;if(c.pad!==undefined&&n[1]>.7)pads[i]=c.pad;
           Sim.touch(T,c,h.H.near);if(c.bounce&&n[1]>.7){v[1]=c.bounce;S.gr[i]=0;emit('boing',{i})}}}
       if(!mine.length&&!want&&!I.g)S.w[i]*=1-.6*dt;
@@ -130,7 +130,7 @@ function create(opt={}){
     const top=Math.max(S.p[0][1],S.p[1][1]),oy=origin(S.cp)[1],both=S.gr[0]>0&&S.gr[1]>0;
     if(S.fell==null&&(S.off[0]>.5||S.off[1]>.5))S.fell=S.off[0]>S.off[1]?0:1;
     const fall=()=>{const b=S.fell??0;S.falls++;S.blame[b]++;S.fell=null;emit('fall',{i:b,d:Math.round(Math.max(0,S.high-top))})};
-    if(S.mode!=='mercy'&&(top<oy-4||both&&S.high-top>4&&top<oy+2.2)){fall();S.dead=.7}
+    if(!Sim.loose(S)&&(top<oy-4||both&&S.high-top>4&&top<oy+2.2)){fall();S.dead=.7}
     else if(both){if(S.high-top>4&&!(near.some(({c})=>c.look==='lift'))){fall();S.high=top}else S.high=Math.max(top,S.high-top<1.5?top:S.high);S.fell=null}
   }
   let acc=0;const advance=dt=>{acc+=Math.min(dt,.25);while(acc>=1/120){acc-=1/120;step(1/120)}};

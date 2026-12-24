@@ -17,6 +17,11 @@ const RISE=[7,8,7,5,8,10,6,5,5,6,7,7];
 const smooth=x=>{x=cl(x,0,1);return x*x*(3-2*x)},kk=(S,i)=>S&&S.k?S.k[i]:0;
 // goes from 0 to 1 and back, waiting at both ends
 const shuttle=(t,move,wait)=>{const T=2*(move+wait),u=((t%T)+T)%T;return u<wait?0:u<wait+move?smooth((u-wait)/move):u<2*wait+move?1:1-smooth((u-2*wait-move)/move)};
+// points on a smooth curve through the given ones, about 'step' apart
+const curve=(P,step=1.5)=>{const O=[P[0]],at=i=>P[cl(i,0,P.length-1)];for(let i=0;i<P.length-1;i++){const[a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)],n=Math.max(1,Math.round(len(sub(c,b))/step));for(let j=1;j<=n;j++){const t=j/n;O.push([0,1,2].map(k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t)))}}return O};
+// the same curve moved sideways, for rails that run next to each other
+const beside=(C,d)=>C.map((p,i)=>{const a=C[Math.max(0,i-1)],b=C[Math.min(C.length-1,i+1)],x=b[0]-a[0],z=b[2]-a[2],l=Math.hypot(x,z)||1;return[p[0]-z/l*d,p[1],p[2]+x/l*d]});
+const along=(C,piece,profile,o)=>{let first;for(let i=1;i<C.length;i++){const a=C[i-1],b=C[i],d=sub(b,a),e=mul(d,1/len(d)),yaw=p=>Math.atan2(p[2],p[0]),n=C[i+1]?sub(C[i+1],b):d,m=C[i-2]?sub(a,C[i-2]):d,w=(u,v)=>Math.abs(Math.atan2(Math.sin(yaw(u)-yaw(v)),Math.cos(yaw(u)-yaw(v))));const c=piece(a,b,e,Math.tan(Math.max(w(n,d),w(m,d))/2));first=first||c}first.sweep={C,profile,look:o.look||'road',color:o.color||0};return first};
 // moving and reacting pieces that any map can use
 const parts=({put,box,cyl,plank,dyns,drafts,now})=>({
   belt:(x0,x1,y0,y1,z,w,v,o={})=>plank([x0,y0,z],[x1,y1,z],w,{look:'belt',th:.6,belt:v,...o}),
@@ -38,6 +43,16 @@ const parts=({put,box,cyl,plank,dyns,drafts,now})=>({
   log:(x0,x1,y,z,r,w,o={})=>put({shape:'cyl',h:[r,(x1-x0)/2,r],look:'log',mat:'disc',anim:t=>({p:[(x0+x1)/2,y-r,z],q:qMul(qAxis(1,0,0,w*t),qAxis(0,0,1,Math.PI/2))}),...o}),
   // a block that shoots out of the wall and creeps back
   piston:(x,y,z0,reach,lx,h,period,phase,o={})=>{const f=t=>{const u=(((t+phase)%period)+period)%period/period;return u<.55?0:u<.63?smooth((u-.55)/.08):u<.75?1:1-smooth((u-.75)/.25)};put({shape:'box',h:[lx/2,h/2,3],look:'piston',mat:'knock',knock:1,anim:t=>({p:[x,y+h/2,z0-3+f(t)*reach],q:ID})});return f},
+  // a smooth road along a curve: straight pieces for the physics, one smooth shape for the eyes (see 'sweep' in game.js)
+  track(C,w,o={}){const th=o.th||.5,h=w/2;return along(C,(a,b,e,k)=>plank(add(a,mul(e,-k*h)),add(b,mul(e,k*h)),w,{...o,th,look:'none'}),[[-h,0],[h,0],[h,-th],[-h,-th]],o)},
+  // a round pipe you drive along the top of
+  pipe(C,r,o={}){return along(C,(a,b,e,k)=>{const d=sub(b,a),L=len(d),q=qMul(qAxis(0,1,0,-Math.atan2(d[2],d[0])),qAxis(0,0,1,Math.asin(d[1]/L)));return put({shape:'cyl',h:[r,L/2+k*r*.5,r],p:sub(mul(add(a,b),.5),mul(rot(q,[0,1,0]),r)),q:qMul(q,qAxis(0,0,1,Math.PI/2)),...o,look:'none'})},Array.from({length:32},(_,i)=>[r*Math.sin(i*Math.PI/16),r*Math.cos(i*Math.PI/16)-r]),o)},
+  // a trough with round sides. skip(k) leaves out strip k of n, so there is a slot to straddle
+  trough(a,b,r,o={}){const n=11,arc=2.5/n,d=sub(b,a),L=len(d),q=qMul(qAxis(0,1,0,-Math.atan2(d[2],d[0])),qAxis(0,0,1,Math.asin(d[1]/L)));for(let k=0;k<n;k++){if(o.skip&&o.skip(k))continue;const f=(k-(n-1)/2)*arc;put({shape:'box',h:[L/2,.15,r*Math.tan(arc/2)+.02],p:add(mul(add(a,b),.5),rot(q,[0,r-(r+.15)*Math.cos(f),(r+.15)*Math.sin(f)])),q:qMul(q,qAxis(1,0,0,-f)),mat:'wood',look:'tile',...o})}},
+  // a seat on long ropes. It stays level and swings along the way
+  swing(x,y,z,o={}){const L=10,A=o.amp||.32,sp=o.sp||.8,a=t=>-A*Math.sin(Math.PI/2*Math.cos(t*sp+(o.ph||0)));put({shape:'box',h:[(o.lx||5)/2,.25,(o.lz||4.6)/2],look:'swing',mat:'move',turn:a,anim:t=>{const b=a(t);return{p:[x+L*Math.sin(b),y+L-L*Math.cos(b)-.25,z],q:ID}}});return a},
+  // four cabins on a wheel that turns a quarter, waits, turns a quarter
+  ferris(x,y,z,r,move,wait,ph,o={}){const T=move+wait,f=t=>{const u=(t+ph)/T,n=Math.floor(u);return n+smooth(((u-n)*T-wait)/move)};for(let k=0;k<4;k++)put({shape:'box',h:[2.4,.25,2.4],look:'cabin',color:k,mat:'move',spoke:r,turn:t=>-(f(t)+k)*Math.PI/2,anim:t=>{const a=(f(t)+k)*Math.PI/2;return{p:[x-r*Math.cos(a),y+r*Math.sin(a)-.25,z],q:ID}}});put({shape:'cyl',h:[.5,.3,.5],p:[x,y,z-3.4],q:qAxis(1,0,0,Math.PI/2),look:'peg'});return f},
   spring:(x,y,z,r,v,o={})=>cyl(x,y-.4,z,r,.4,{look:'spring',mat:'soft',bounce:v,...o}),
   draft:(x,z,r,y0,y1,v=7,o={})=>drafts.push({sec:now(),x,z,r,y0,y1,v,...o})
 });
@@ -51,7 +66,7 @@ const freshTouch=()=>({load:{},plates:{},pans:{}});
 function touch(T,c,near){if(c.plate)(T.plates[c.plate[0]]??=[])[c.plate[1]]=1;if(c.scale)(T.pans[c.scale[0]]??=[0,0])[c.scale[1]]++;if(c.dyn!==undefined)T.load[c.dyn]=(T.load[c.dyn]||0)+(c.look==='balance'?near[2]:near[0])}
 function lift(drafts,local,p,v,dt){for(const d of drafts){const l=local(d.sec,p);if(l[1]>d.y0-.5&&l[1]<d.y1&&Math.hypot(l[0]-d.x,l[2]-d.z)<d.r){const top=cl((d.y1-l[1])/1.2,0,1);v[1]+=cl(d.v*top-v[1],0,62*dt)}}}
 // a map: twelve sections spiralling up the walls. build(helpers) returns one function per section.
-function makeWorld(NAMES,RISE,build){
+function makeWorld(NAMES,RISE,build,open){
 const colliders=[],winds=[],paths=[],dyns=[],drafts=[];
 let sec=0;
 function origin(i){const c=[[-1,-1],[1,-1],[1,1],[-1,1]][i%4];return[c[0]*CORNER,RISE.slice(0,i).reduce((a,b)=>a+b,0),c[1]*CORNER]}
@@ -71,8 +86,8 @@ const TOP=origin(12)[1];
 // sofa in the middle of the floor, and the floor itself
 sec=0;const raw=c=>{c.sec=-1;c.q=ID;c.rad=len(c.h);colliders.push(c)};
 raw({shape:'box',h:[ROOM,1,ROOM],p:[0,-1.02,0],mat:'floor',look:'none',floor:1});
-raw({shape:'box',h:[11,2,5],p:[0,2,4],mat:'soft',look:'sofa'});raw({shape:'box',h:[11,4,1.5],p:[0,4,10],mat:'soft',look:'sofa'});
-for(const s of[-1,1])raw({shape:'box',h:[1.5,3,5],p:[s*12.5,3,4],mat:'soft',look:'sofa'});
+if(!open){raw({shape:'box',h:[11,2,5],p:[0,2,4],mat:'soft',look:'sofa'});raw({shape:'box',h:[11,4,1.5],p:[0,4,10],mat:'soft',look:'sofa'});
+for(const s of[-1,1])raw({shape:'box',h:[1.5,3,5],p:[s*12.5,3,4],mat:'soft',look:'sofa'})}
 
 function local(i,p){const t=i*Math.PI/2,o=origin(i),x=p[0]-o[0],z=p[2]-o[2],c=Math.cos(t),s=Math.sin(t);return[c*x+s*z,p[1]-o[1],-s*x+c*z]}
 for(const c of colliders)if(typeof c.belt==='number')c.belt=[c.belt,0,0];
@@ -123,15 +138,15 @@ function hit(p,r,c,A){
 // Everything that changes lives in S as plain data, so a snapshot of it can be sent, loaded and replayed.
 function create(opt={}){
   const map=maps[opt.map]?opt.map:0,world=maps[map].world,{colliders,winds,origin,local,dyns,drafts}=world;
-  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,over:0,slip0:0,slip1:0,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
+  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,base:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,over:0,slip0:0,slip1:0,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
   const ev=[],emit=(k,o)=>ev.push({k,...o});
   place();
   function straight(){const[a,b]=S.p;S.n=[];S.nv=[];for(let k=1;k<=NODES;k++){S.n.push(add(a,mul(sub(b,a),k/(NODES+1))));S.nv.push([0,0,0])}}
   function place(){const t=S.cp*Math.PI/2,s=[-Math.sin(t),0,Math.cos(t)],o=add(origin(S.cp),[0,R+.3,0]);S.p=[add(o,mul(s,-1.6)),add(o,mul(s,1.6))];S.v=[[0,0,0],[0,0,0]];S.gr=[0,0];S.len=LEN;S.dead=0;S.launch=0;S.climb=[0,0];S.high=o[1];S.cur=S.cp;dyns.forEach((d,i)=>{S.k[i]=S.k0[i]=d.init;S.kv[i]=0});S.water=o[1]-9;straight()}
-  const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});place();emit('spawn',{})};
+  const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});if(S.mode==='flood'){S.cp=S.best=S.base;S.clock=0}place();emit('spawn',{})};
   function step(dt){
     S.t+=dt;if(S.done)return;S.clock+=dt;
-    if(S.dead>0){if((S.dead-=dt)<=0){place();emit('spawn',{})}return}
+    if(S.dead>0){if((S.dead-=dt)<=0){place();if(S.mode==='flood')S.clock=0;emit('spawn',{})}return}
     const mid=mul(add(S.p[0],S.p[1]),.5),near=[],T=freshTouch(),prev={k:S.k0};
     for(const c of colliders){if(c.on&&!c.on(S.t))continue;const m=c.at?14:0,d=sub(mid,c.p);if(dot(d,d)<(c.rad+7+m)**2){const A=pose(c,S.t,S);near.push({c,A,B:c.at?pose(c,S.t-dt,prev):A})}}
     const pads=[-1,-1],lp=[null,null],hold=[0,0];
@@ -166,10 +181,10 @@ function create(opt={}){
     if(pads[0]>=0&&pads[0]===pads[1]){const n=pads[0];S.cur=n;if(n>S.best){S.best=n;const saved=saves(S.mode,n);if(saved)S.cp=n;emit('check',{n,saved});if(n===12){S.done=true;emit('win',{});return}}}
     // falls
     const top=Math.max(S.p[0][1],S.p[1][1]),oy=origin(S.cp)[1],first=S.off[0]>S.off[1]?0:1;
-    if(S.gr[0]>0||S.gr[1]>0){const y=S.gr[0]>0&&S.gr[1]>0?Math.max(S.p[0][1],S.p[1][1]):S.gr[0]>0?S.p[0][1]:S.p[1][1];if(S.high-y>4&&S.gr[0]>0&&S.gr[1]>0){S.falls++;const b=S.fell??first;S.blame[b]++;emit('fall',{i:b,d:Math.round(S.high-y)});S.high=y;if(S.mode!=='mercy'&&y<oy+1.5)S.dead=1}else if(y>S.high||S.high-y<1.5)S.high=y;if(S.gr[0]>0&&S.gr[1]>0)S.fell=null}
+    if(S.gr[0]>0||S.gr[1]>0){const y=S.gr[0]>0&&S.gr[1]>0?Math.max(S.p[0][1],S.p[1][1]):S.gr[0]>0?S.p[0][1]:S.p[1][1];if(S.high-y>4&&S.gr[0]>0&&S.gr[1]>0){S.falls++;const b=S.fell??first;S.blame[b]++;emit('fall',{i:b,d:Math.round(S.high-y)});S.high=y;if(!loose(S)&&y<oy+1.5)S.dead=1}else if(y>S.high||S.high-y<1.5)S.high=y;if(S.gr[0]>0&&S.gr[1]>0)S.fell=null}
     for(let i=0;i<2;i++)if(S.climb[i]&&S.gr[i]>0){S.climb[i]=0;S.saves[1-i]++;emit('save',{i:1-i})}
     if(S.fell==null&&S.gr[0]<0&&S.gr[1]<0&&Math.max(S.off[0],S.off[1])>.9)S.fell=first;
-    if(S.mode!=='mercy'&&top<oy-4){S.falls++;const b=S.fell??first;S.blame[b]++;S.dead=.7;S.fell=null;emit('fall',{i:b,d:Math.round(Math.max(0,S.high-top))})}
+    if(!loose(S)&&top<oy-4){S.falls++;const b=S.fell??first;S.blame[b]++;S.dead=.7;S.fell=null;emit('fall',{i:b,d:Math.round(Math.max(0,S.high-top))})}
   }
   // Climbing: while a hanging player holds jump they are carried along one smooth path, out from under the ledge,
   // up, and down onto a free spot beside their partner. Letting go drops them back onto the chain.
@@ -220,10 +235,12 @@ function create(opt={}){
   let acc=0;const advance=dt=>{acc+=Math.min(dt,.25);while(acc>=1/120){acc-=1/120;step(1/120)}};
   const api={S,ev,world,step,advance,reset,place,load:o=>{for(const k in o)S[k]=o[k]},save:()=>JSON.parse(JSON.stringify(S,(k,v)=>typeof v==='number'?Math.round(v*1e4)/1e4:v))};
   return api}
-// rising water: it starts below your last save and never stops. Touch it and you are back at the save.
-const FLOOD=.085;
-function flood(S,origin,emit,dt){const lag=Math.min(S.p[0][1],S.p[1][1])-S.water;S.water+=FLOOD*(lag>16?2.4:1)*dt;if(lag<.2){const b=S.p[0][1]<S.p[1][1]?0:1;S.falls++;S.blame[b]++;S.dead=.9;S.fell=null;emit('drown',{i:b});return true}return false}
-const saves=(mode,n)=>mode==='easy'||(mode==='hard'||mode==='flood')&&n%3===0;
+// rising water: it starts under the floor and never stops. No saves. Touch it and the whole run is lost.
+const FLOOD=.06;
+// in these modes a fall is not the end: you land wherever you land
+const loose=S=>S.mode==='mercy'||S.mode==='flood';
+function flood(S,origin,emit,dt){const lag=Math.min(S.p[0][1],S.p[1][1])-S.water;S.water+=FLOOD*(lag>16?2.4:1)*dt;if(lag<.7){const b=S.p[0][1]<S.p[1][1]?0:1;S.falls++;S.blame[b]++;S.dead=3.2;S.fell=null;emit('drown',{i:b,n:S.cur,t:Math.floor(S.clock)});S.cp=S.best=S.base;return true}return false}
+const saves=(mode,n)=>mode==='easy'||mode==='hard'&&n%3===0;
 const blank=()=>({x:0,z:0,g:0,c:0,j:0});
-root.Sim={vec:{add,sub,mul,dot,len,cl,qAxis,qMul,rot,inv},makeWorld,hit,world,maps,stepDyns,freshTouch,touch,lift,flood,saves,smooth,shuttle,kk,G,R,ROOM,CORNER,TOP,NAMES,RISE,LEN,NODES,blank,colliders,winds,paths,origin,toWorld,local,pose,windAt,create};
+root.Sim={vec:{add,sub,mul,dot,len,cl,qAxis,qMul,rot,inv},makeWorld,hit,world,maps,stepDyns,freshTouch,touch,lift,flood,loose,saves,curve,beside,smooth,shuttle,kk,G,R,ROOM,CORNER,TOP,NAMES,RISE,LEN,NODES,blank,colliders,winds,paths,origin,toWorld,local,pose,windAt,create};
 })(typeof window!=='undefined'?window:globalThis);

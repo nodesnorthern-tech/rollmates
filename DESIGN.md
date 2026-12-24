@@ -49,3 +49,10 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - `C` starts a shared 3-2-1-GO, and the two boxes at the bottom right show what each player is pressing.
 - Butter: less push (4.2) and almost no hold (.25). A partner on butter cannot anchor a hanging player.
 - Chain: 12 links that lie over edges. A ball only feels the chain when the way along it uses up the full length, and it tightens over the last 7%. The links never tug on a ball by snagging.
+
+## Version 4.2
+- **Sky garden** (`maps3.js`), a third map for One wheel each: open sky, 12 sections. Hamsteria was the reference for the kind of obstacle (winding ridges, pipes, twin rails, tubes, swings, spirals, a downhill jump); the layouts, art and names are our own.
+- New building pieces in `sim.js`: `curve`, `beside`, `track`, `pipe`, `trough`, `swing`, `ferris`. Curved roads are short straight pieces for the physics and one smooth shape on screen (`sweep` in `game.js`), made from the same points.
+- Downhill the cart now rolls faster than its driving speed, also while holding forward. Brake early.
+- Rising water is one life: no saves, falls are survivable, touching the water sends both players to the very bottom.
+- Test: `MAP=2 node test-wheels.js`.

@@ -1,13 +1,13 @@
 // A bot with two thumbs drives the cart through every section. Usage: [MAP=1] node test-wheels.js [section] [seed]
-require('./sim.js');require('./wheels.js');require('./maps2.js');const W=globalThis.Wheels,MAP=+process.env.MAP||0,M=W.maps[MAP].world,DISC=[8,5][MAP],FAST=[[2,11],[4,11]][MAP],ICE=[3,9][MAP],only=process.argv[2];let bad=0;
+require('./sim.js');require('./wheels.js');require('./maps2.js');require('./maps3.js');const W=globalThis.Wheels,MAP=+process.env.MAP||0,M=W.maps[MAP].world,DISC=[8,5,-1][MAP],FAST=[[2,11],[4,11],[11]][MAP],ICE=[3,9,-1][MAP],only=process.argv[2];let bad=0;
 function tryIt(sec,seed,log){const g=W.create({map:MAP,start:sec,mode:'easy'}),S=g.S;S.t=seed*1.37;let k=0,T=0,held=0;const P=M.paths[sec];
   while(T<150){T+=1/120;const L=S.p.map(p=>M.local(sec,p)),V=S.v.map(v=>{const a=sec*Math.PI/2;return[Math.cos(a)*v[0]+Math.sin(a)*v[2],-Math.sin(a)*v[0]+Math.cos(a)*v[2]]});
-    const x=(L[0][0]+L[1][0])/2,z=(L[0][2]+L[1][2])/2,fx=L[1][2]-L[0][2],fz=L[0][0]-L[1][0],fl=Math.hypot(fx,fz)||1,h=Math.atan2(fz,fx),w=P[Math.min(k,P.length-1)];
+    const x=(L[0][0]+L[1][0])/2,z=(L[0][2]+L[1][2])/2,fx=L[1][2]-L[0][2],fz=L[0][0]-L[1][0],fl=Math.hypot(fx,fz)||1,h=Math.atan2(fz,fx),w=P[Math.min(k,P.length-1)].slice(),prev=k?P[k-1].map(v=>v):[0,0];if(typeof w[0]==='function')w[0]=w[0](S);if(typeof prev[0]==='function')prev[0]=x;
     let u=[0,0],brake=0;const speed=(V[0][0]+V[1][0])/2*fx/fl+(V[0][1]+V[1][1])/2*fz/fl;
     if(w[0]==='press'){ // put wheel 0 and wheel 1 on their plates
       const[,b,p0,p1]=w,want=Math.atan2(p0[0]-p1[0],p1[1]-p0[1]),cx=(p0[0]+p1[0])/2,cz=(p0[1]+p1[1])/2,dx=cx-x,dz=cz-z,along=dx*fx/fl+dz*fz/fl;let e=Math.atan2(Math.sin(want-h),Math.cos(want-h));
       if(S.k[b]>.97){k++;continue}u=[along*2.5-e*-1*0,along*2.5];const t=e*4;u=[along*2+t,along*2-t];if(Math.abs(along)<.12&&Math.abs(e)<.06)brake=1}
-    else{let dx=w[0]-x,dz=w[1]-z,d=Math.hypot(dx,dz);const pw=k?P[k-1]:[0,0];if(typeof pw[0]==='number'&&d>2.5){const sx=w[0]-pw[0],sz=w[1]-pw[1],sl=Math.hypot(sx,sz)||1,t=Math.max(0,Math.min(1,((x-pw[0])*sx+(z-pw[1])*sz)/sl/sl+2.5/sl));dx=pw[0]+sx*t-x;dz=pw[1]+sz*t-z}
+    else{let dx=w[0]-x,dz=w[1]-z,d=Math.hypot(dx,dz);const pw=prev;if(typeof pw[0]==='number'&&d>2.5){const sx=w[0]-pw[0],sz=w[1]-pw[1],sl=Math.hypot(sx,sz)||1,t=Math.max(0,Math.min(1,((x-pw[0])*sx+(z-pw[1])*sz)/sl/sl+2.5/sl));dx=pw[0]+sx*t-x;dz=pw[1]+sz*t-z}
       const wait=w[3]&&w[3](S);if(w[3]&&held===k+1&&wait)brake=1;else if(held===k+1||d<(w[3]?.45:.7)||(!w[3]&&(w[2]||6)>=5&&d<1.3)){if(wait){brake=1;held=k+1}else{k++;continue}}
       let s=w[2]||6,back=0;
       // on a turntable: aim off to cancel the drift
@@ -29,5 +29,6 @@ if(only===undefined||only==='rules'){const t=(n,c,x='')=>{console.log((c?'ok   '
   g=W.create({});S=g.S;run(g,.5);S.in[0].x=1;S.in[1].x=-1;run(g,1.2);t('opposite ways spins on the spot',Math.abs(yaw(S))>1&&Math.hypot((S.p[0][0]+S.p[1][0])/2+36,(S.p[0][2]+S.p[1][2])/2+34)<.3);
   const hill=(grip)=>{g=W.create({start:5});S=g.S;S.p=[-1.15,1.15].map(z=>W.toWorld(5,[8,1.4,z]).p);S.t=0;S.in[0].g=S.in[1].g=grip;run(g,.4);const x=W.local(5,S.p[0])[0];run(g,.8);return W.local(5,S.p[0])[0]-x};const h1=hill(1),h0=hill(0);t('brakes hold on a slope, letting go rolls back',Math.abs(h1)<.03&&h0<-.05,h1.toFixed(2)+' / '+h0.toFixed(2));
   for(const[late,max]of[[.15,8],[.3,16]]){g=W.create({});S=g.S;run(g,.5);S.in[0].x=1;run(g,late);S.in[1].x=1;run(g,2-late);t('starting '+late+'s apart is a nudge, not a spin',Math.abs(yaw(S))*57.3<max,(Math.abs(yaw(S))*57.3).toFixed(0)+' degrees')}
+  g=W.create({mode:'flood'});S=g.S;run(g,1);S.cur=S.best=5;S.p.forEach(p=>p[1]+=30);S.water=S.p[0][1];g.step(1/120);const e=g.ev.find(e=>e.k==='drown');t('rising water: touching it ends the run',!!e&&e.n===5&&S.dead>2);run(g,3.5);t('rising water: back to the very bottom, clock at zero',S.cp===0&&S.best===0&&S.p[0][1]<2&&S.clock<1&&S.water<-7,S.clock.toFixed(1)+' s');
   g=W.create({});S=g.S;const s0=Date.now();S.in[0].x=S.in[1].x=1;run(g,10);t('fast enough to replay online',(Date.now()-s0)/1200<.6,((Date.now()-s0)/1200).toFixed(3)+' ms a step')}
 process.exit(bad?1:0)

@@ -36,13 +36,13 @@ label{display:block;font-size:15px}
 #help{left:20px;bottom:16px;font:900 14px/1.4 Nunito,sans-serif}
 #ver{position:fixed;right:14px;bottom:10px;z-index:5;color:#fff;text-shadow:0 1px 3px #3b2417}#ver button{margin-left:10px}
 table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4px;text-align:right;border-bottom:2px solid #f0d6a8}td:first-child,th:first-child{text-align:left}
-#count{left:0;right:0;top:20%;text-align:center;font-size:clamp(90px,18vw,170px);line-height:1;color:#ffd45e}#pads{right:20px;bottom:92px;display:flex;gap:8px}#pads div{min-width:104px;padding:7px 10px;border-radius:12px;background:#20153acc;border:3px solid #f08a2c;font:900 14px/1.25 Nunito,sans-serif;text-shadow:none}#pads div+div{border-color:#4fc3e8}#pads b{display:block;font-size:16px}#pads [data-on=g]{background:#2c7a3f}#pads [data-on=b]{background:#a5342a}
+#count{left:0;right:0;top:20%;text-align:center;font-size:clamp(90px,18vw,170px);line-height:1;color:#ffd45e}#lost{inset:0;display:grid;place-content:center;text-align:center;background:#0b3d66c8;padding:24px}#lost b{font-size:clamp(60px,12vw,130px);line-height:1;color:#7ff3ff}#lost p{margin:14px auto 0;max-width:560px;font:800 20px/1.4 Nunito,sans-serif}#pads{right:20px;bottom:92px;display:flex;gap:8px}#pads div{min-width:104px;padding:7px 10px;border-radius:12px;background:#20153acc;border:3px solid #f08a2c;font:900 14px/1.25 Nunito,sans-serif;text-shadow:none}#pads div+div{border-color:#4fc3e8}#pads b{display:block;font-size:16px}#pads [data-on=g]{background:#2c7a3f}#pads [data-on=b]{background:#a5342a}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="height"><span id="m">0 cm</span><small id="where"></small></div>
-  <div id="tip"></div><div id="count" hidden></div><div id="pads" hidden><div id="pad0"><span></span><b></b></div><div id="pad1"><span></span><b></b></div></div>
+  <div id="tip"></div><div id="count" hidden></div><div id="lost" hidden><b>You lost</b><p></p></div><div id="pads" hidden><div id="pad0"><span></span><b></b></div><div id="pad1"><span></span><b></b></div></div>
   <div id="clock"></div><div id="say" role="status"></div>
   <div id="help">WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse</div>
 </div>
@@ -65,9 +65,10 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
   <div class="row"><button id="leave">Leave</button></div>
 </div></div>
 <div id="ver"></div>
-<script src="net.js?v=4.1"></script>
-<script src="sim.js?v=4.1"></script>
-<script src="wheels.js?v=4.1"></script>
-<script src="maps2.js?v=4.1"></script>
-<script type="module" src="game.js?v=4.1"></script>
+<script src="net.js?v=4.2"></script>
+<script src="sim.js?v=4.2"></script>
+<script src="wheels.js?v=4.2"></script>
+<script src="maps2.js?v=4.2"></script>
+<script src="maps3.js?v=4.2"></script>
+<script type="module" src="game.js?v=4.2"></script>
 </body></html>

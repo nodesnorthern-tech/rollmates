@@ -17,8 +17,9 @@ export const glow=(color,k=2.4,o={})=>new THREE.MeshBasicMaterial({color:new THR
 /* ---------- moods ---------- */
 export const MOODS={
   sunset:{sun:'#ffbe85',sunK:2.9,from:[16,30,9],sky:'#cfc4ff',ground:'#e0905c',air:1.75,fog:'#f2b48c',near:80,far:260,top:'#4b5fc4',low:'#ffb07a',rim:'#ffb27a',window:'#ffd2a0',windowK:1.25,shafts:.17,lamps:9,expo:1.08,stars:0},
+  day:{sun:'#fff0cc',sunK:1.75,from:[14,32,12],sky:'#bfe0ff',ground:'#86a862',air:1.05,fog:'#9fd2f2',near:110,far:400,top:'#1f6fd0',low:'#a5dcfa',rim:'#6b5a34',window:'#ffffff',windowK:1,shafts:0,lamps:0,expo:.95,stars:0},
   night:{sun:'#8fa8ff',sunK:1.15,from:[-12,32,10],sky:'#7c7cf0',ground:'#5a2a74',air:.95,fog:'#2c2358',near:45,far:180,top:'#0d1030',low:'#4a2f7a',rim:'#7fd6ff',window:'#6f86ff',windowK:.75,shafts:.045,lamps:34,expo:1.2,stars:1}};
-const BULBS={sunset:['#ffd27a','#ffb35c','#ffe3a8'],night:['#ff6ec7','#5ce1ff','#ffd95e','#8dff9a','#b48cff']};
+const BULBS={day:['#fff'],sunset:['#ffd27a','#ffb35c','#ffe3a8'],night:['#ff6ec7','#5ce1ff','#ffd95e','#8dff9a','#b48cff']};
 
 export function createFx({gl,scene,cam,sun,hemi,room}){
   let mood=MOODS.sunset,name='sunset',good=3,slow=0,frames=0;
@@ -47,15 +48,15 @@ export function createFx({gl,scene,cam,sun,hemi,room}){
   // fairy lights on ropes that swing. Every rope is a row of points held apart, only the near ones move
   function dress(world,moodName,group){
     const N=11,ropes=[],pal=BULBS[moodName],line=[],bulbs=[];const pole=toon(moodName==='night'?'#6a5fb0':'#8a5a3a');
-    for(let s=0;s<12;s++)for(let k=0;k<5;k++){const y=x=>world.RISE[s]*x/68,a=world.toWorld(s,[6+k*11.5,y(6+k*11.5)+6.8+(k%2)*.7,-8.6]).p,b=world.toWorld(s,[17.5+k*11.5,y(17.5+k*11.5)+6.8+((k+1)%2)*.7,-8.6]).p,p=[];
+    if(moodName!=='day')for(let s=0;s<12;s++)for(let k=0;k<5;k++){const y=x=>world.RISE[s]*x/68,a=world.toWorld(s,[6+k*11.5,y(6+k*11.5)+6.8+(k%2)*.7,-8.6]).p,b=world.toWorld(s,[17.5+k*11.5,y(17.5+k*11.5)+6.8+((k+1)%2)*.7,-8.6]).p,p=[];
       for(let i=0;i<N;i++){const t=i/(N-1),v=new THREE.Vector3(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-Math.sin(t*Math.PI)*1.5,a[2]+(b[2]-a[2])*t);p.push({x:v.x,y:v.y,z:v.z,px:v.x,py:v.y,pz:v.z})}
       ropes.push({s,p,at:ropes.length,L:12.3/(N-1),mid:p[N>>1],c:pal[(s+k)%pal.length]})}
-    const total=ropes.length*N,im=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshBasicMaterial(),total),col=new THREE.Color(),m=new THREE.Matrix4();im.frustumCulled=false;
+    const total=Math.max(1,ropes.length*N),im=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshBasicMaterial(),total),col=new THREE.Color(),m=new THREE.Matrix4();im.frustumCulled=false;
     const lg=new THREE.BufferGeometry(),lp=new Float32Array(ropes.length*(N-1)*6);lg.setAttribute('position',new THREE.BufferAttribute(lp,3));const wire=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:moodName==='night'?'#3a3470':'#5a3423'}));wire.frustumCulled=false;
     const put=r=>{for(let i=0;i<N;i++){const q=r.p[i];m.makeTranslation(q.x,q.y-.16,q.z);im.setMatrixAt(r.at*N+i,m);if(i){const o=(r.at*(N-1)+i-1)*6,w=r.p[i-1];lp[o]=w.x;lp[o+1]=w.y;lp[o+2]=w.z;lp[o+3]=q.x;lp[o+4]=q.y;lp[o+5]=q.z}}};
     ropes.forEach(r=>{for(let i=0;i<N;i++)im.setColorAt(r.at*N+i,col.set(pal[(r.at+i)%pal.length]).multiplyScalar(i%(N-1)?2.3:.01));put(r)});
-    for(let s=0;s<12;s++)for(let k=0;k<6;k++){const x=6+k*11.5,p=world.toWorld(s,[x,world.RISE[s]*x/68+6.9+(k%2)*.7,-9.8]);const h=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,2.6,6),pole);h.position.set(...p.p);h.quaternion.set(...p.q);h.rotateX(Math.PI/2);group.add(h)}
-    group.add(im,wire);
+    if(moodName!=='day')for(let s=0;s<12;s++)for(let k=0;k<6;k++){const x=6+k*11.5,p=world.toWorld(s,[x,world.RISE[s]*x/68+6.9+(k%2)*.7,-9.8]);const h=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,2.6,6),pole);h.position.set(...p.p);h.quaternion.set(...p.q);h.rotateX(Math.PI/2);group.add(h)}
+    im.visible=wire.visible=ropes.length>0;group.add(im,wire);
     // warm air you can see
     const D=world.drafts;let air=null;if(D.length){const n=46,P=new Float32Array(D.length*n*3),A=new Float32Array(D.length*n*4);D.forEach((d,j)=>{const o=world.origin(d.sec),w=world.toWorld(d.sec,[d.x,0,d.z]).p;for(let i=0;i<n;i++){const q=j*n+i;P.set([w[0],o[1]+d.y0,w[2]],q*3);A.set([rnd(0,6.28),Math.sqrt(Math.random())*d.r,Math.random(),d.y1-d.y0+1],q*4)}});
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('a',new THREE.BufferAttribute(A,4));
@@ -76,7 +77,7 @@ export function createFx({gl,scene,cam,sun,hemi,room}){
 
   function windowLight(p,x,y,w,h,parent){windows.push(p);p.material=new THREE.MeshBasicMaterial({map:p.material.map});const L=34,g=new THREE.PlaneGeometry(w*.96,L);g.translate(0,-L/2,0);const s=new THREE.Mesh(g,shaftM);s.position.set(x,y+h*.3,-room+.9);s.rotation.x=-1.02;s.renderOrder=6;parent.add(s);const s2=s.clone();s2.position.y-=h*.55;parent.add(s2)}
   function setMood(n){name=n;mood=MOODS[n];sun.color.set(mood.sun);sun.intensity=mood.sunK;hemi.color.set(mood.sky);hemi.groundColor.set(mood.ground);hemi.intensity=mood.air;scene.background=null;scene.fog.color.set(mood.fog);scene.fog.near=mood.near;scene.fog.far=mood.far;skyU.top.value.set(mood.top);skyU.low.value.set(mood.low);skyU.stars.value=mood.stars;RIM.value.set(mood.rim);gl.toneMappingExposure=mood.expo;
-    for(const w of windows)w.material.color.set(mood.window).multiplyScalar(mood.windowK);shaftM.uniforms.k.value=mood.shafts;shaftM.uniforms.c.value.set(mood.window);dustM.uniforms.c.value.set(n==='night'?'#8fd8ff':'#ffd08a');bloom.strength=n==='night'?.75:.5;lamps.forEach(l=>l.key=-1)}
+    for(const w of windows)w.material.color.set(mood.window).multiplyScalar(mood.windowK);shaftM.uniforms.k.value=mood.shafts;shaftM.uniforms.c.value.set(mood.window);dustM.uniforms.c.value.set(n==='night'?'#8fd8ff':'#ffd08a');bloom.strength=n==='night'?.75:n==='day'?.22:.5;lamps.forEach(l=>l.key=-1)}
   let dim=null;
   // the glow is drawn a little coarser than the rest of the page would be: it is soft anyway
   function size(w,h,pr){dim=[w,h,pr];const p=good>2?Math.min(pr,1.25):Math.min(pr,.9);composer.setPixelRatio(p);composer.setSize(w,h);bloom.setSize(w*p*.4,h*p*.4);dustM.uniforms.px.value=h*(good>1?p:pr)*.9}
