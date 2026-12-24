@@ -209,7 +209,7 @@ function create(opt={}){
   const api={S,ev,world,step,advance,reset,place,load:o=>{for(const k in o)S[k]=o[k]},save:()=>JSON.parse(JSON.stringify(S,(k,v)=>typeof v==='number'?Math.round(v*1e4)/1e4:v))};
   return api}
 // rising water: it starts below your last save and never stops. Touch it and you are back at the save.
-const FLOOD=.21;
+const FLOOD=.085;
 function flood(S,origin,emit,dt){const lag=Math.min(S.p[0][1],S.p[1][1])-S.water;S.water+=FLOOD*(lag>16?2.4:1)*dt;if(lag<.2){const b=S.p[0][1]<S.p[1][1]?0:1;S.falls++;S.blame[b]++;S.dead=.9;S.fell=null;emit('drown',{i:b});return true}return false}
 const saves=(mode,n)=>mode==='easy'||(mode==='hard'||mode==='flood')&&n%3===0;
 const blank=()=>({x:0,z:0,g:0,c:0,j:0});

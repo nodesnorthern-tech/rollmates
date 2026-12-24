@@ -35,3 +35,11 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - Chain links no longer hold a ball back by catching on scenery; only the full stretched length does. That was the hidden blocker on the first ruler.
 - Climbing is one steered path: out from under the ledge, up, and down onto free ground beside the partner.
 - Tests: `node test.js` and `node test-wheels.js`, both with bots that must finish every section.
+
+## Version 4 (branch `next`, not published until asked)
+- Each game has two maps: Messy house and Toy workshop (`maps2.js`). The host picks game, map and difficulty.
+- Reusable moving pieces live in `parts` in `sim.js`: belts, seesaws, balances, scales, plates, doors, hammers, lifts, blinking tiles, logs, pistons, springs, warm air.
+- Rising water: saves every third cushion, but water climbs from below the last save. Touching it costs a fall.
+- `fx.js` holds the look: toon light, glow, a mood per map (sunset, night) and light simulations for cloth flags, rope lights, dust, water and warm air. None of it touches the physics.
+- Graphics is Auto by default: it lowers glow resolution first, then drops glow, then the simulations.
+- Tests: `node test-maps2.js` for the second Chained map, `MAP=1 node test-wheels.js` for the second wheel map.

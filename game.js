@@ -261,6 +261,8 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s'),time=t=>Math.floor(t/60)+':'+String(M
 for(const g in KINDS){const b=document.createElement('button');b.textContent=KINDS[g][0];b.dataset.g=g;b.onclick=()=>{if(g===game)return;setGame(g);W=S=null;if(phase==='over')phase='home';store('game',g);menu()};$('games').append(b)}
 setGame(store('game')||'chain',store('map')||0);
 for(const m in MODES){const b=document.createElement('button');b.textContent=MODES[m][0];b.dataset.m=m;b.onclick=()=>{mode=m;menu()};$('modes').append(b)}
+// Auto starts at full looks and steps down only if the computer cannot keep up
+const LOOKS={auto:['Auto',3],full:['Full glow',3],fast:['Fast',1]},looks=k=>{if(!LOOKS[k])k='auto';store('looks',k);FX.lock=k!=='auto';FX.quality=LOOKS[k][1];$('looks').textContent='Graphics: '+LOOKS[k][0];$('looks').onclick=()=>{const a=Object.keys(LOOKS);looks(a[(a.indexOf(k)+1)%3])}};looks(store('looks')||'auto');
 $('name').value=store('name')||'';$('name').onchange=()=>store('name',$('name').value);
 $('create').onclick=()=>{audio();host()};$('join').onclick=()=>{audio();join()};$('joincode').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
 $('solo').onclick=()=>{audio();leave();role='solo';myIdx=focus=0;names=['Orange','Grey'];msg('');menu()};$('local').onclick=()=>{audio();leave();role='local';myIdx=focus=0;names=['Orange','Grey'];msg('');menu()};
