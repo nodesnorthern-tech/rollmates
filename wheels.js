@@ -4,6 +4,8 @@
 'use strict';
 const Sim=root.Sim,{add,sub,mul,dot,len,cl,qAxis,qMul,rot,inv}=Sim.vec,{G,ROOM,hit,makeWorld,pose,windAt,smooth,shuttle,kk}=Sim;
 const WR=1,TUBE=.3,AX=2.3,VM=7,HUB=.22;
+// slow to build up, so two people can feel it coming: a second of holding is walking pace, top speed takes over two
+const ACC=3,BRAKE=11,EVEN=2.5;
 // how well a tyre holds on each surface
 const MU={wood:1.5,book:1.5,butter:.2,metal:1,move:1.8,disc:1.8,floor:1.3,soft:1.8,knock:.3};
 const NAMES=['Two rulers','Hairpin shelves','Checkout belts','Butter slalom','Seesaws','Swinging hammers','Lifts and ferries','Two buttons','Turntables','Sweepers','Crumbling biscuits','The big jump'];
@@ -34,8 +36,8 @@ const world=makeWorld(NAMES,RISE,({put,box,cyl,plank,flat,belt,seesaw,biscuit,pl
     return[[9,0,4],[14.8,0,3],[17.5,0,1.5],[23.5,0,3],[34.8,0,3],[37.5,0,1.5],[43.5,0,3],[54,0,3],[56.8,0,1.5],[62.4,0,3],[68,0]]},
   ()=>{ // brake between the blows
     plank([4.8,0,0],[34,2.4,0],4.2,{look:'beam'});flat(34,38.4,2.4,0,5,{look:'beam'});plank([38.4,2.4,0],[63.2,5,0],3.5,{look:'beam'});
-    const w=[[12,1.5,0],[19,1.5,1.6],[27.5,1.9,.5],[44.5,1.7,2],[51,1.7,.4],[57.5,2.1,1.2]],pts=[];
-    for(const[x,sp,ph]of w){const y=x<34?(x-4.8)*.0822:2.4+(x-38.4)*.105,z=hammer(x,y,sp,ph);const ok=t=>{for(let k=0;k<=.75;k+=.05)if(Math.abs(z(t+k))<3.7)return false;return true};pts.push([x-3,0,5,S=>!ok(S.t+.12)],[x+2.6,0,9])}
+    const w=[[12,.72,0],[19,.75,1.6],[27.5,.82,.5],[44.5,.8,2],[51,.84,.4],[57.5,.9,1.2]],pts=[];
+    for(const[x,sp,ph]of w){const y=x<34?(x-4.8)*.0822:2.4+(x-38.4)*.105,z=hammer(x,y,sp,ph);const ok=t=>{for(let k=.6;k<=2;k+=.05)if(Math.abs(z(t+k))<3.7)return false;return true};pts.push([x-3,0,5,S=>!ok(S.t+.12)],[x+2.6,0,9])}
     return[...pts,[68,0]]},
   ()=>{ // ride up, across and up again
     plank([4.8,0,0],[11,.4,0],5,{look:'shelf'});const a=t=>shuttle(t,2.6,2.2);lift(t=>[13.8,.4+a(t)*4.2,0]);flat(16.6,24,4.6,0,4.6,{look:'shelf'});
@@ -51,12 +53,12 @@ const world=makeWorld(NAMES,RISE,({put,box,cyl,plank,flat,belt,seesaw,biscuit,pl
     return[[9.3,1.3,2.5],['press',b1,[10-s,.6-s],[10+s,.6+s]],[13.3,0,4],[27,0,7],[30.6,3.2,3],['press',b2,[31,3.4-A],[31,3.4+A]],[34.6,-1.2,5],[50.5,-1.2,7],[54,0,3],['press',b3,[54-A,0],[54+A,0]],[68,0,6]]},
   ()=>{ // the floor turns, so you turn
     const disc=(x,y,z,r,w,k)=>put({shape:'cyl',h:[r,.3,r],look:'record',color:k,mat:'disc',anim:t=>({p:[x,y-.3,z],q:qAxis(0,1,0,w*t)})});
-    disc(13.2,.12,0,8.2,-.5,0);cyl(13.2,.12,0,.5,1.4,{look:'peg'});flat(21.45,25,.14,1.6,6,{look:'board'});plank([25,.14,1.6],[28,1.4,1.6],4.4,{look:'board'});disc(35,1.45,0,7.4,.65,1);cyl(35,1.45,0,.5,1.4,{look:'peg'});flat(42.45,46,1.47,-1.5,5.6,{look:'board'});plank([46,1.47,-1.5],[49.1,3.2,-1.5],4.2,{look:'board'});disc(55.4,3.25,0,6.4,-.62,2);cyl(55.4,3.25,0,.5,1.4,{look:'peg'});plank([61.9,3.24,0],[63.1,3.5,0],9,{look:'board'});
+    disc(13.2,.12,0,8.2,-.32,0);cyl(13.2,.12,0,.5,1.4,{look:'peg'});flat(21.45,25,.14,1.6,6,{look:'board'});plank([25,.14,1.6],[28,1.4,1.6],4.4,{look:'board'});disc(35,1.45,0,7.4,.4,1);cyl(35,1.45,0,.5,1.4,{look:'peg'});flat(42.45,46,1.47,-1.5,5.6,{look:'board'});plank([46,1.47,-1.5],[49.1,3.2,-1.5],4.2,{look:'board'});disc(55.4,3.25,0,6.4,-.42,2);cyl(55.4,3.25,0,.5,1.4,{look:'peg'});plank([61.9,3.24,0],[63.1,3.5,0],9,{look:'board'});
     return[[6.5,0,5],[9.5,-2.4,5],[13.2,-3.6,5],[17.4,-2,5],[20,.4,5],[23.4,1.6,5],[27,1.6,4],[31,2,5],[35,3.6,5],[39.4,1.6,5],[41.2,-.6,5],[44.4,-1.5,5],[47.6,-1.5,4],[51.6,-1.8,5],[55.6,-3,5],[59.4,-2,5],[63,.6,6],[68,0]]},
   ()=>{ // follow the arm round, never let it catch you
-    const pts=[];[[13.4,.6,.85],[32,1.9,-.95],[50.6,3.2,1.05]].forEach(([x,y,w],i)=>{const r=6.6;cyl(x,y-.8,0,r,.8,{look:'drum',color:i});cyl(x,y,0,.8,1.9,{look:'peg'});put({shape:'box',h:[r-.3,.35,.3],look:'sweep',mat:'knock',knock:1,anim:t=>({p:[x,y+.75,0],q:qAxis(0,1,0,w*t)})});
+    const pts=[];[[13.4,.6,.42],[32,1.9,-.46],[50.6,3.2,.5]].forEach(([x,y,w],i)=>{const r=6.6;cyl(x,y-.8,0,r,.8,{look:'drum',color:i});cyl(x,y,0,.8,1.9,{look:'peg'});put({shape:'box',h:[r-.3,.35,.3],look:'sweep',mat:'knock',knock:1,anim:t=>({p:[x,y+.75,0],q:qAxis(0,1,0,w*t)})});
       // arm angle seen from the entrance side; wait until it has just swept past
-      const side=w>0?1:-1,ready=S=>{const a=(((w*S.t)%Math.PI)+Math.PI)%Math.PI,d=side>0?a:Math.PI-a;return!(d>.62&&d<.8)};pts.push([x-r-.9,0,3.5,ready],[x-2.4,side*3.1,8],[x+2.4,side*3.1,8],[x+r+1.4,0,8])});
+      const side=w>0?1:-1,ready=S=>{const a=(((w*S.t)%Math.PI)+Math.PI)%Math.PI,d=side>0?a:Math.PI-a;return!(d>.62&&d<.8)};pts.push([x-r-.9,0,3.5,ready],[x-2.4,side*3.1,4.5],[x+2.2,side*3,4],[x+5.2,side*.7,3.5],[x+r+1.4,0,3])});
     plank([4.6,0,0],[6.9,.6,0],4.4,{look:'beam'});plank([20,.6,0],[25.5,1.9,0],3.6,{look:'beam'});plank([38.6,1.9,0],[44.1,3.2,0],3.6,{look:'beam'});plank([57.2,3.2,0],[63.4,4,0],3.6,{look:'beam'});
     return[...pts,[68,0]]},
   ()=>{ // no stopping
@@ -108,10 +110,11 @@ function create(opt={}){
       for(const h of hits){const n=h.H.n;if(h.W){const v=add(mul(S.v[0],h.W[0]),mul(S.v[1],h.W[1])),vn=dot(sub(v,h.s),n);if(vn<0)for(let i=0;i<2;i++)for(let k=0;k<3;k++)S.v[i][k]-=n[k]*vn*h.W[i]/h.m;continue}
         const v=S.v[h.i],vn=dot(sub(v,h.s),n);if(vn<0){const e=it?0:h.N.c.knock?.5:vn<-4?.12:0;for(let k=0;k<3;k++)v[k]-=n[k]*vn*(1+e);if(!it&&vn<-5)emit('bump',{f:Math.min(1,-vn/18)})}}
       const r=dot(sub(S.v[1],S.v[0]),ax)/2;for(let k=0;k<3;k++){S.v[0][k]+=ax[k]*r;S.v[1][k]-=ax[k]*r}}
-    // tyres
+    // tyres. When you both push the same way the axle evens you out a little, so a late start costs a nudge, not a spin
+    {const a=S.in[0],b=S.in[1];if(!a.g&&!b.g&&a.x&&Math.sign(a.x)===Math.sign(b.x)){const d=(S.w[1]-S.w[0])/2*(1-Math.exp(-EVEN*dt));S.w[0]+=d;S.w[1]-=d}}
     for(let i=0;i<2;i++){
       const I=S.in[i],want=I.g?0:cl(Math.round(+I.x||0),-1,1),mine=hits.filter(h=>h.i===i),down=mine.filter(h=>h.H.n[1]>.35);
-      const goal=want*VM,rate=I.g?34:want?(want*S.w[i]<0?26:15):0;if(rate)S.w[i]+=cl(goal-S.w[i],-rate*dt,rate*dt);
+      const goal=want*VM,rate=I.g?BRAKE:want?(want*S.w[i]<0?BRAKE:ACC):0;if(rate)S.w[i]+=cl(goal-S.w[i],-rate*dt,rate*dt);
       for(const h of mine){const{c}=h.N,n=h.H.n,f=norm(cross(n,ax),null);if(!f)continue;const lat=cross(f,n),v=S.v[i],rv=sub(v,h.s),B=(MU[c.mat]??1.4)*G*dt/Math.max(1,down.length)*Math.max(.35,n[1]);
         let a=dot(rv,f),b=-dot(rv,lat);if(!want&&!I.g){S.w[i]=a;a=cl(-a,-2.2*dt,2.2*dt)}else a=S.w[i]-a;const m=Math.hypot(a,b);if(m>B){a*=B/m;b*=B/m}for(let k=0;k<3;k++)v[k]+=f[k]*a+lat[k]*b;
         if(n[1]>.45){S.gr[i]=.1;S.off[i]=0;if(c.pad!==undefined&&n[1]>.7)pads[i]=c.pad;

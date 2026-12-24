@@ -85,10 +85,10 @@ const ww=Sim.makeWorld(WN,WRISE,h=>{const{box,cyl,plank,flat,put}=h,A=Wheels.AX/
     return[...st,[59.5,0,5],[68,0]]},
   ()=>{ // the bookcase punches back
     plank([4.8,0,0],[34,2.4,0],4.2,shelf);flat(34,38,2.4,0,5,shelf);plank([38,2.4,0],[63.4,5,0],3.8,shelf);const st=[];
-    [12,19,26,43.4,50,56.6].forEach((x,i)=>{const y=x<34?(x-4.8)*.0822:2.4+(x-38)*.102,f=h.piston(x,y-.25,-2.6,5.4,1.6,2.8,3.2,i*1.1+(i%2)*.5,{color:i});const ok=t=>{for(let u=0;u<=1;u+=.05)if(f(t+u)>.03)return false;return true};st.push([x-2.9,0,5,S=>!ok(S.t+.1)],[x+2.6,0,9])});
+    [12,19,26,43.4,50,56.6].forEach((x,i)=>{const y=x<34?(x-4.8)*.0822:2.4+(x-38)*.102,f=h.piston(x,y-.25,-2.6,5.4,1.6,2.8,5.4,i*1.7+(i%2)*.8,{color:i});const ok=t=>{for(let u=.5;u<=2.1;u+=.05)if(f(t+u)>.03)return false;return true};st.push([x-2.9,0,5,S=>!ok(S.t+.1)],[x+2.6,0,9])});
     return[...st,[68,0]]},
   ()=>{ // the road slides sideways, first one way and then the other
-    const st=[];flat(4.8,8,0,0,6,board);[[8,18,.0,.5,3],[22,32,.6,1.1,-3.6],[36,46,1.2,1.9,4],[50,60,2,2.7,-3.7]].forEach(([a,b,y0,y1,v],i)=>{h.belt(a,b,y0,y1,0,7-i*.4,[0,0,v]);flat(b,b+4,y1+.05,0,5.8,board);st.push([b+1.6,0,6],[b+3,0,3])});
+    const st=[];flat(4.8,8,0,0,6,board);[[8,18,.0,.5,1.5],[22,32,.6,1.1,-1.8],[36,46,1.2,1.9,2.1],[50,60,2,2.7,-2.1]].forEach(([a,b,y0,y1,v],i)=>{h.belt(a,b,y0,y1,0,7-i*.4,[0,0,v]);flat(b,b+4,y1+.05,0,5.8,board);st.push([b+1.6,0,6],[b+3,0,3])});
     return[[7,0,4],...st,[68,0]]},
   ()=>{ // each gear turns you the other way
     const st=[[6.6,0,4]];flat(4.8,7.3,.05,0,5,board);const gear=(x,y,z,r,w,i)=>put({shape:'cyl',h:[r,.3,r],look:'gear',color:i,mat:'disc',anim:t=>({p:[x,y-.3,z],q:qAxis(0,1,0,w*t)})});
@@ -106,10 +106,10 @@ const ww=Sim.makeWorld(WN,WRISE,h=>{const{box,cyl,plank,flat,put}=h,A=Wheels.AX/
     const P=[[7,0,0],[15,.6,4],[23,1.2,-2],[31,1.8,3],[39,2.4,-3],[47,3,2],[55,3.8,-2],[61,4.6,0]],st=[];flat(4.8,9.2,0,0,5,board);P.forEach((p,i)=>{if(i&&i<7)box(p[0],p[1],p[2],4.6,.8,4.6,shelf);if(!i)return;const o=P[i-1],dx=p[0]-o[0],dz=p[2]-o[2],L=Math.hypot(dx,dz),e=1.9/L;plank([o[0]+dx*e,o[1],o[2]+dz*e],[p[0]-dx*e,p[1],p[2]-dz*e],3.3,shelf);st.push([p[0],p[2],4])});plank([60,4.6,0],[63.4,5,0],4.6,shelf);
     return[[7,0,2.5],...st,[68,0]]},
   ()=>{ // hardly any grip, and something heavy overhead
-    const ice={mat:'butter',look:'ice',th:.9},st=[],ham=(x,y,sp,ph)=>{const z=h.hammer(x,y,sp,ph,{w:1.6}),ok=t=>{for(let u=0;u<=1;u+=.05)if(Math.abs(z(t+u))<3.5)return false;return true};st.push([x-4.6,0,3.5,S=>!ok(S.t+.35)],[x+3,0,7])};
+    const ice={mat:'butter',look:'ice',th:.9},st=[],ham=(x,y,sp,ph)=>{const z=h.hammer(x,y,sp,ph,{w:1.6}),ok=t=>{for(let u=1;u<=2.6;u+=.05)if(Math.abs(z(t+u))<3.4)return false;return true};st.push([x-4.6,0,3.5,S=>!ok(S.t+.35)],[x+3,0,7])};
     // a dry strip to stop on before every hammer, then ice right under it
     let y=0,x=4.8;const run=(to,dy,w,o)=>{plank([x,y,0],[to,y+dy,0],w,o);x=to;y+=dy};
-    [[1.35,0],[1.4,1.4],[1.45,.6],[1.5,2],[1.6,.9]].forEach(([sp,ph],i)=>{run(x+3.6,.1,5.6,board);const a=x;run(x+7.4,.72,6.4-i*.2,ice);ham(a+3,y-.4,sp,ph)});run(63.4,5-y,5,board);
+    [[.68,0],[.7,1.4],[.73,.6],[.76,2],[.8,.9]].forEach(([sp,ph],i)=>{run(x+3.6,.1,5.6,board);const a=x;run(x+7.4,.72,6.4-i*.2,ice);ham(a+3,y-.4,sp,ph)});run(63.4,5-y,5,board);
     return[...st,[68,0]]},
   ()=>{ // forwards, sideways, forwards
     flat(4.8,8,0,0,5,board);h.balance(13.3,.1,0,5,5,{max:.26,gain:.15});flat(18.6,22,.2,0,5,board);h.seesaw(28.4,1.55,0,6,4,{max:.23});flat(34.8,39,.25,0,5,board);plank([39,.25,0],[43,1.9,0],3.6,board);h.balance(48.3,2,0,5,4,{max:.3,gain:.2});plank([53.6,2.1,0],[63.4,5,0],4,board);

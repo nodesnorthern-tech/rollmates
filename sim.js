@@ -1,7 +1,7 @@
 // Rollmates simulation: physics, sections and rules. No graphics here, so test.js can run it in Node.
 (function(root){
 'use strict';
-const R=.8,G=25,JUMP=11.4,CLIMB=9.5,VMAX=10.5,LEN=5.8,NODES=8,CORNER=34,ROOM=45,PAD=5;
+const R=.8,G=25,JUMP=11.4,CLIMB=9.5,VMAX=10.5,LEN=5.8,NODES=12,CORNER=34,ROOM=45,PAD=5;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]);
 const cl=(v,a,b)=>v<a?a:v>b?b:v;
 const qAxis=(x,y,z,a)=>{const s=Math.sin(a/2);return[x*s,y*s,z*s,Math.cos(a/2)]};
@@ -123,7 +123,7 @@ function hit(p,r,c,A){
 // Everything that changes lives in S as plain data, so a snapshot of it can be sent, loaded and replayed.
 function create(opt={}){
   const map=maps[opt.map]?opt.map:0,world=maps[map].world,{colliders,winds,origin,local,dyns,drafts}=world;
-  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
+  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,over:0,slip0:0,slip1:0,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
   const ev=[],emit=(k,o)=>ev.push({k,...o});
   place();
   function straight(){const[a,b]=S.p;S.n=[];S.nv=[];for(let k=1;k<=NODES;k++){S.n.push(add(a,mul(sub(b,a),k/(NODES+1))));S.nv.push([0,0,0])}}
@@ -141,7 +141,7 @@ function create(opt={}){
       if(I.j>S.jd[i]){S.jd[i]=I.j;S.jb[i]=.13}
       let x=cl(+I.x||0,-1,1),z=cl(+I.z||0,-1,1);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
       const ground=S.gr[i]>0;hold[i]=I.g&&ground?1:0;
-      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?9:32):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
+      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?4.2:32):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
       if(S.jb[i]>0&&ground){v[1]=Math.max(JUMP,v[1]);S.gr[i]=0;S.jb[i]=0;hold[i]=0;emit('jump',{i})}
       const up=climb(i,near,dt);
       for(const w of winds){const l=local(w.sec,p),a=windAt(w,S.t);if(a&&l[0]>w.x0&&l[0]<w.x1&&l[1]>l[0]*.1-1&&l[1]<l[0]*.1+7&&Math.abs(l[2])<8&&!(l[2]<.5&&w.cover.some(x=>Math.abs(l[0]-x)<2.4))){const d=rot(qAxis(0,1,0,-w.sec*Math.PI/2),[0,0,1]),k=a*(hold[i]?.25:1)*dt;v[0]+=d[0]*k;v[2]+=d[2]*k}}
@@ -151,7 +151,7 @@ function create(opt={}){
         let sv=[0,0,0];if(c.at){sv=mul(sub(add(A.p,rot(A.q,H.near)),add(B.p,rot(B.q,H.near))),1/dt);if(len(sv)>40)sv=[0,0,0]}if(c.belt)sv=add(sv,rot(A.q,c.belt));
         let rv=sub(v,sv);const vn=dot(rv,n);
         if(vn<0){const e=vn<-3?(c.knock?.45:.22):0;rv=sub(rv,mul(n,vn*(1+e)));if(vn<-5)emit('bump',{f:Math.min(1,-vn/20)})}
-        if(n[1]>.45&&vn<2){S.gr[i]=.1;S.off[i]=0;S['slip'+i]=c.mat==='butter'?1:0;const slip=c.mat==='butter',g=GRIP[c.mat]||.5,mu=I.g?(slip?2.5:16):l>0?g*.4:(slip?.05:g+1.3),k=Math.exp(-mu*dt),nn=dot(rv,n),tan=sub(rv,mul(n,nn));rv=add(mul(tan,k),mul(n,nn));
+        if(n[1]>.45&&vn<2){S.gr[i]=.1;S.off[i]=0;S['slip'+i]=c.mat==='butter'?1:0;const slip=c.mat==='butter',g=GRIP[c.mat]||.5,mu=I.g?(slip?.25:16):slip?.01:l>0?g*.4:g+1.3,k=Math.exp(-mu*dt),nn=dot(rv,n),tan=sub(rv,mul(n,nn));rv=add(mul(tan,k),mul(n,nn));
           if(c.pad!==undefined&&n[1]>.7)pads[i]=c.pad;if(c.launch&&n[1]>.7)lp[i]=c;touch(T,c,H.near);if(c.bounce&&n[1]>.7){rv[1]=c.bounce*(I.c?1.12:1);S.gr[i]=0;emit('boing',{i})}}
         const nv=add(rv,sv);v[0]=nv[0];v[1]=nv[1];v[2]=nv[2]}
       const m=ROOM-R;for(const k of[0,2]){if(p[k]>m){p[k]=m;v[k]=-Math.abs(v[k])*.4}if(p[k]<-m){p[k]=-m;v[k]=Math.abs(v[k])*.4}}
@@ -191,19 +191,31 @@ function create(opt={}){
     if(under){const x=A[3]-p[0],z=A[4]-p[2],h=Math.hypot(x,z)||1;t=[x/h*speed,Math.min(2.5,dy),z/h*speed]}
     else{const x=A[0]-p[0],z=A[1]-p[2],h=Math.hypot(x,z)||1,rise=lift-p[1],over=cl(1.35-rise*1.3,0,1),s=speed*over*Math.min(1,h*1.6);t=[x/h*s,h<.5?-4:cl(rise*7,-3,speed),z/h*s]}
     const k=1-Math.exp(-15*dt);for(let j=0;j<3;j++)v[j]+=(t[j]-v[j])*k;return true}
+  // The chain runs over edges instead of through them. Its links never tug a ball by snagging: a ball only feels it when
+  // the straight line, or the way over an edge it hangs from, uses up the whole length. It tightens over the last bit, so no hard jerk.
   function chain(dt,near,hold){
-    const N=NODES,P=[S.p[0],...S.n,S.p[1]],old=P.map(p=>p.slice()),W=P.map((_,i)=>i===0?(hold[0]?.02:1):i===N+1?(hold[1]?.02:1):24),Q=W.map((w,i)=>i===0||i===N+1?0:w),L=S.len/(N+1);
-    for(let i=0;i<N;i++){const v=S.nv[i],p=S.n[i];v[1]-=G*dt;for(let k=0;k<3;k++)p[k]+=v[k]*dt}
-    const pull=(a,b,l,W)=>{const d=sub(P[b],P[a]),m=len(d);const w=W[a]+W[b];if(m<=l||m<1e-6||!w)return;const q=(m-l)/m/w;for(let k=0;k<3;k++){P[a][k]+=d[k]*q*W[a];P[b][k]-=d[k]*q*W[b]}};
-    pull(0,N+1,S.len,W);
-    for(let it=0;it<20;it++){
-      if(it&1)for(let i=0;i<=N;i++)pull(i,i+1,L,Q);else for(let i=N;i>=0;i--)pull(i,i+1,L,Q);
-      if(it%5===4||it===19)for(let i=1;i<=N;i++)for(const{c,A}of near){const H=hit(P[i],.14,c,A);if(H)for(let k=0;k<3;k++)P[i][k]+=H.n[k]*H.d}}
+    const N=NODES,w=[hold[0]?(S.slip0?.45:.02):1,hold[1]?(S.slip1?.45:.02):1],W=w[0]+w[1],L=S.len/(N+1),old=[S.p[0].slice(),...S.n.map(p=>p.slice()),S.p[1].slice()];
+    const path=()=>{let t=0,a=S.p[0];for(let i=0;i<=N;i++){const b=i<N?S.n[i]:S.p[1];t+=len(sub(b,a));a=b}return t};
+    // who hangs over an edge: in the air, coming down, with a partner standing clearly higher
+    let hang=-1;for(let i=0;i<2;i++)if(S.gr[i]<=0&&S.off[i]>.2&&!S.climb[i]&&S.gr[1-i]>0&&S.p[1-i][1]>S.p[i][1]+.9&&S.v[i][1]<1.5)hang=i;
+    let d=sub(S.p[1],S.p[0]),m=len(d)||1e-6,dir=[mul(d,1/m),mul(d,-1/m)],used=m;
+    if(hang>=0){const t=path();if(t>m*1.03&&S.over){used=Math.min(t,m*1.6);const a=sub(S.n[0],S.p[0]),b=sub(S.n[N-1],S.p[1]),la=len(a),lb=len(b);if(la>.05&&lb>.05)dir=[mul(a,1/la),mul(b,1/lb)]}}
+    {const t=cl((used-S.len*.93)/(S.len*.07),0,1);if(t>0){const rel=-(dot(S.v[0],dir[0])+dot(S.v[1],dir[1]));if(rel>0){const k=(used>=S.len?1:1-Math.exp(-34*t*t*dt))*rel/W;for(let b=0;b<2;b++)for(let q=0;q<3;q++)S.v[b][q]+=dir[b][q]*k*w[b]}}
+      if(used>S.len){const q=Math.min(used-S.len,.12)*(used>m*1.02?.35:1)/W;for(let b=0;b<2;b++)for(let k=0;k<3;k++)S.p[b][k]+=dir[b][k]*q*w[b]}}
+    // the links themselves
+    const P=[S.p[0],...S.n,S.p[1]],drag=Math.exp(-.5*dt);
+    for(let i=0;i<N;i++){const v=S.nv[i],p=S.n[i];v[1]-=G*dt;for(let k=0;k<3;k++){v[k]*=drag;p[k]+=v[k]*dt}}
+    const pull=(a,b)=>{const d=sub(P[b],P[a]),m=len(d),wa=a?1:0,wb=b<=N?1:0;if(m<=L||!(wa+wb))return;const q=(m-L)/m/(wa+wb);for(let k=0;k<3;k++){P[a][k]+=d[k]*q*wa;P[b][k]-=d[k]*q*wb}};
+    let on=0;
+    for(let it=0;it<18;it++){
+      if(it&1)for(let i=0;i<=N;i++)pull(i,i+1);else for(let i=N;i>=0;i--)pull(i,i+1);
+      if(it%4===3||it===17)for(let i=1;i<=N;i++)for(const{c,A}of near){const H=hit(P[i],.16,c,A);if(!H)continue;for(let k=0;k<3;k++)P[i][k]+=H.n[k]*H.d;
+        if(it===17){on++;const u=sub(P[i],old[i]),un=dot(u,H.n);for(let k=0;k<3;k++)P[i][k]-=(u[k]-H.n[k]*un)*.12}}} // iron on wood: it drags
+    S.over=on>0?1:0;
     let worst=0;for(let i=0;i<=N;i++)worst=Math.max(worst,len(sub(P[i+1],P[i]))/L);
-    for(let i=0;i<N;i++){const v=mul(sub(P[i+1],old[i+1]),.998/dt);const m=len(v),q=m>30?30/m:1;S.nv[i]=mul(v,q)}
-    for(let b=0;b<2;b++){const j=b?N+1:0;for(let k=0;k<3;k++)S.v[b][k]+=cl((P[j][k]-old[j][k])/dt,-14,14)}
-    // hopelessly snagged: let the chain slip free
-    S.snag=worst>1.7?S.snag+dt:0;if(S.snag>.25){straight();S.snag=0;emit('unsnag',{})}
+    for(let i=0;i<N;i++){const v=mul(sub(P[i+1],old[i+1]),1/dt),m=len(v),q=m>24?24/m:1;S.nv[i]=mul(v,q)}
+    // hopelessly snagged: ease it free instead of snapping it straight
+    S.snag=worst>1.9?S.snag+dt:Math.max(0,S.snag-dt*2);if(S.snag>.6){straight();S.snag=0;emit('unsnag',{})}
   }
   let acc=0;const advance=dt=>{acc+=Math.min(dt,.25);while(acc>=1/120){acc-=1/120;step(1/120)}};
   const api={S,ev,world,step,advance,reset,place,load:o=>{for(const k in o)S[k]=o[k]},save:()=>JSON.parse(JSON.stringify(S,(k,v)=>typeof v==='number'?Math.round(v*1e4)/1e4:v))};

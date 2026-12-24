@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import{toon,glow,createFx}from'./fx.js?v=4.0';
-const VERSION='4.0'; // keep version.txt, the ?v= links in index.html and the fx.js import the same
+import{toon,glow,createFx}from'./fx.js?v=4.1';
+const VERSION='4.1'; // keep version.txt, the ?v= links in index.html and the fx.js import the same
 const Sim=window.Sim,Wheels=window.Wheels,GAMES={chain:Sim,wheels:Wheels},$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const COL=['#f08a2c','#9aa7b8'];
@@ -144,7 +144,7 @@ const mine=Sim.blank(),other=Sim.blank(); // this keyboard's inputs; 'other' is 
 let guestIn=Sim.blank(),ack=0,inId=0,pending=[];
 const G=()=>GAMES[game],Wd=()=>G().maps[mapN].world;
 const KINDS={chain:['Chained','Two balls on a chain. You each roll and jump. If one falls, the other gets dragged along.'],wheels:['One wheel each','One cart, two wheels, no steering and no jump. Each of you only rolls your own wheel forward, back, or brakes.']};
-const HELP={chain:'WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',wheels:'W forward, S backward, Space or Shift brake. To turn, one of you goes and the other stops.<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',both:'Left wheel: W and S, left Shift brakes. Right wheel: up and down arrows, right Shift brakes. Space brakes both.<br>Mouse or Q / E look, R give up, Esc free mouse'};
+const HELP={chain:'WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',wheels:'W forward, S backward, Space or Shift brake. To turn, one of you goes and the other stops.<br>Mouse or Q / E look, C countdown, F squeak, R give up, Esc free mouse',both:'Left wheel: W and S, left Shift brakes. Right wheel: up and down arrows, right Shift brakes. Space brakes both.<br>Mouse or Q / E look, R give up, Esc free mouse'};
 const both=()=>game==='wheels'&&(role==='solo'||role==='local'); // one keyboard drives both wheels
 function setGame(g,n=mapN){game=KINDS[g]?g:'chain';mapN=G().maps[n]?+n:0;const key=build(game,mapN);for(const k in maps)maps[k].visible=k===key;flags=flagSets[key];FX.setMood(MOOD[mapN]);cart.visible=game==='wheels';chainMesh.visible=game==='chain';for(const b of balls)b.g.visible=game==='chain'}
 const fresh=o=>G().create({map:mapN,mode,...o});
@@ -158,6 +158,7 @@ const cm=v=>Math.max(0,Math.round(v*5))+' cm';
 function fx(e){const i=e.i?1:0,n=nm(i),f=a=>pick(a).replaceAll('{n}',n).replaceAll('{d}',cm(+e.d||0)),P=view.p[i],p=[P.x,P.y,P.z],m=[(view.p[0].x+view.p[1].x)/2,(view.p[0].y+view.p[1].y)/2,(view.p[0].z+view.p[1].z)/2];switch(e.k){
   case'jump':tone(i?230:280,i?520:640,.16,'triangle',.11);puff([p[0],p[1]-.7,p[2]],'#fff4dc',7,2.5,{g:2});break;
   case'grab':noise(.06,3800,.16);tone(420,760,.12,'triangle',.07);break;
+  case'count':if(countT<=0){countT=3.99;countN=0}break;
   case'boing':tone(180,900,.28,'sine',.16);puff([p[0],p[1]-.7,p[2]],'#8dff9a',10,4,{g:3,glow:1});break;
   case'drown':noise(.5,700,.4);tone(500,90,.6,'sine',.12);say(n+' got wet. Back to the cushion.',3);puff(p,'#7ff3ff',26,6,{glow:1});break;
   case'crack':noise(.12,1800,.25);break;
@@ -178,7 +179,7 @@ function fx(e){const i=e.i?1:0,n=nm(i),f=a=>pick(a).replaceAll('{n}',n).replaceA
   case'squeak':squeakT[i]=.5;tone(i?1100:1400,i?1700:2300,.09,'sine',.14);tone(i?1700:2200,i?1000:1300,.1,'sine',.12,.09);break;
 }}
 function squeal(){tone(1500,2600,.16,'sine',.09);tone(1200,500,.5,'sine',.08,.14)}
-let shake=0,toast=0;
+let shake=0,toast=0,countT=0,countN=0;
 
 /* ---------- networking: the host runs the ball, the guest mirrors it ---------- */
 const msg=t=>$('msg').textContent=t;
@@ -199,7 +200,7 @@ function host(){
   me.on('connection',c=>{
     c.on('open',()=>{if(peer!==me||taken())return c.close();const old=conn;conn=c;if(old)old.close();ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
     c.on('data',d=>{if(c!==conn||!d||typeof d!=='object')return;lastHeard=performance.now();if(phase!=='play'||!S)return;
-      if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
+      if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='c')W.ev.push({k:'count'});else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
     c.on('close',()=>{if(c===conn)lostGuest()})});
 }
 function lostGuest(){conn=null;if(phase==='play'){guestIn={...Sim.blank(),j:guestIn.j,g:1};say(names[1]+' left. The same code still works, so they can rejoin.',8)}else menu(names[1]+' left. The same code still works.')}
@@ -288,7 +289,7 @@ function steer(){ // held keys become a direction relative to the camera
 addEventListener('keydown',e=>{if(!active())return;if(e.code.startsWith('Arrow')||['Space','Enter','Tab'].includes(e.code))e.preventDefault();if(e.repeat)return;held[e.code]=1;const local=role==='local';
   if(e.code==='Space')mine.j++;else if(e.code==='Enter'&&local)other.j++;
   else if(e.code==='Tab'&&role==='solo'&&game==='chain'){focus=1-focus;mine.j=S.jd[focus];squeakT[focus]=.4}
-  else if(e.code==='KeyR'){if(role==='guest')send({k:'r'});else W.reset(focus)}else if(e.code==='KeyF'){if(role==='guest')send({k:'s'});else W.ev.push({k:'squeak',i:focus})}});
+  else if(e.code==='KeyR'){if(role==='guest')send({k:'r'});else W.reset(focus)}else if(e.code==='KeyC'&&game==='wheels'&&!both()){if(role==='guest')send({k:'c'});else W.ev.push({k:'count'})}else if(e.code==='KeyF'){if(role==='guest')send({k:'s'});else W.ev.push({k:'squeak',i:focus})}});
 addEventListener('keyup',e=>{held[e.code]=0});
 addEventListener('blur',()=>{for(const k in held)held[k]=0});
 $('view').addEventListener('pointerdown',()=>{if(active()){audio();lock()}});
@@ -350,6 +351,10 @@ function frame(now){requestAnimationFrame(frame);const real=(now-prev)/1000,dt=M
   if(!S)focusP.copy(view.p[0]).add(view.p[1]).multiplyScalar(.5);sun.target.position.copy(focusP);FX.step(dt,clock,Wd(),S?Math.min(11,S.cur):0,view.p,focusP,S&&mode==='flood'?S.water:-99);
   if(S&&!$('hud').hidden){const y=Math.max(st.p[0][1],st.p[1][1])-BR;$('m').textContent=cm(y);$('where').textContent=S.cur<12?'Section '+(S.cur+1)+' of 12: '+Wd().NAMES[S.cur]:'';$('clock').textContent=time(S.clock)+'\n'+plural(S.falls,'fall')+(mode==='mercy'?'':'\nSaved at '+(S.cp+1));
     const down=i=>S.gr[i]<=0&&S.off[i]>.45&&S.p[1-i][1]>S.p[i][1]+1&&S.gr[1-i]>0,h=S.dead>0||game==='wheels'?'':me===null?(down(0)?'Right: hold Shift! Left: hold Space to climb':down(1)?'Left: hold Shift! Right: hold Enter to climb':''):down(me)?'HOLD SPACE to climb the chain':down(1-me)?(role==='solo'?'Tab to swap, then hold Space to climb':'HOLD SHIFT! '+nm(1-me)+' is hanging'):'';$('tip').textContent=h}
+  // three, two, one, go: so both of you start on the same beat
+  if(countT>0){const n=Math.ceil(countT-1);countT-=dt;if(n!==countN){countN=n;$('count').textContent=n>0?n:'GO!';tone(n>0?520:1040,n>0?520:1040,n>0?.12:.35,'triangle',.16)}}
+  $('count').hidden=!(countT>0&&phase==='play');
+  {const on=game==='wheels'&&S&&phase==='play';$('pads').hidden=!on;if(on)[0,1].forEach(i=>{const I=i===myIdx&&role!=='local'&&!both()?mine:both()?(i?other:mine):st.in[i],t=I.g?'Brake':I.x>0?'▲ Forward':I.x<0?'▼ Back':'Rolling',e=$('pad'+i);if(e.dataset.t!==t+names[i]){e.dataset.t=t+names[i];e.firstChild.textContent=both()?(i?'Right':'Left'):names[i];e.lastChild.textContent=t;e.dataset.on=I.g?'b':I.x?'g':''}})}
   if((sayT-=dt)<0)$('say').style.opacity=0;
   FX.render(real)}
 requestAnimationFrame(frame);

@@ -43,3 +43,9 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - `fx.js` holds the look: toon light, glow, a mood per map (sunset, night) and light simulations for cloth flags, rope lights, dust, water and warm air. None of it touches the physics.
 - Graphics is Auto by default: it lowers glow resolution first, then drops glow, then the simulations.
 - Tests: `node test-maps2.js` for the second Chained map, `MAP=1 node test-wheels.js` for the second wheel map.
+
+## Version 4.1
+- Wheels: gentle build-up (`ACC` 3, was 15), softer brakes (`BRAKE` 11), and `EVEN`: when both push the same way the axle evens out the speeds, so a late start is a nudge. Moving obstacles were slowed to match.
+- `C` starts a shared 3-2-1-GO, and the two boxes at the bottom right show what each player is pressing.
+- Butter: less push (4.2) and almost no hold (.25). A partner on butter cannot anchor a hanging player.
+- Chain: 12 links that lie over edges. A ball only feels the chain when the way along it uses up the full length, and it tightens over the last 7%. The links never tug on a ball by snagging.
