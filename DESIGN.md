@@ -27,3 +27,11 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 
 ## Finding each other online (2.1)
 `net.js` replaces PeerJS, whose shared free server rate-limited us (HTTP 429, about an hour). Host and guest swap one hello through several public MQTT relays at once, and any one is enough. The hello is encrypted with a key made from the room code. After that the browsers talk directly over WebRTC. Dropped relays are retried with growing pauses.
+
+## Version 3
+- Two games, picked in the room. **Chained** is `sim.js`; **One wheel each** is `wheels.js`, which exposes the same functions so the page, camera and online play are shared.
+- One wheel each follows Hamsteria's rule: no jump and no steering, each player only rolls their own wheel forward or back, or brakes. Wheels are flat discs with a round tyre, so they touch exactly where they are drawn.
+- Its map has 12 sections, each with a different idea: rails, pivots, uneven belts, butter, seesaws, hammers, lifts, a pair of buttons, turntables, sweepers, crumbling biscuits, a jump.
+- Chain links no longer hold a ball back by catching on scenery; only the full stretched length does. That was the hidden blocker on the first ruler.
+- Climbing is one steered path: out from under the ledge, up, and down onto free ground beside the partner.
+- Tests: `node test.js` and `node test-wheels.js`, both with bots that must finish every section.

@@ -44,5 +44,7 @@ put(S,5);run(g,1);at(S,5,[20,-2,20]);run(g,4);t('a fall puts you back at the las
 g=Sim.create({mode:'hard'});S=g.S;put(S,1);run(g,1);at(S,1,[20,-3,20]);run(g,4);t('an early fall to the floor puts you back at the start',S.falls===1&&Math.hypot(S.p[0][0]-Sim.origin(0)[0],S.p[0][2]-Sim.origin(0)[2])<3,S.falls+' falls');
 g=Sim.create({mode:'mercy'});S=g.S;put(S,4);run(g,1);at(S,4,[20,-3,20]);run(g,5);t('No mercy leaves you on the floor',S.cp===0&&!S.dead&&S.falls===1&&S.p[0][1]<2,S.p[0][1].toFixed(1));
 g=Sim.create({mode:'hard'});S=g.S;put(S,12);run(g,1);t('both on the last cushion wins',S.done);
+// the chain used to hook under the first ruler and cut jumps to a quarter of their height
+{let low=9;for(const back of[1.7,3,4.5])for(const sag of[-2,0,2])for(let x=36;x<47;x+=2){g=Sim.create({mode:'mercy'});S=g.S;const y=x=>4.8+(x-30.2)/17.8+.82;S.p=[Sim.toWorld(0,[x,y(x),0]).p,Sim.toWorld(0,[x-back,y(x-back),0]).p];S.n=S.n.map((_,k)=>S.p[0].map((v,j)=>v+(S.p[1][j]-v)*(k+1)/9+(j===2?sag*Math.sin((k+1)/9*3.14):0)));S.in[0].g=S.in[1].g=1;run(g,.6);const y0=S.p[0][1];S.in[0].j++;S.in[0].g=0;let h=0;run(g,.6,()=>h=Math.max(h,S.p[0][1]-y0));low=Math.min(low,h)}t('nothing holds back a jump on the first ruler',low>2.3,'lowest '+low.toFixed(2))}
 const s0=Date.now();g=Sim.create({});run(g,20);t('fast enough to replay online',Date.now()-s0<2500,(Date.now()-s0)/2400+' ms a step');
 process.exit(bad?1:0);

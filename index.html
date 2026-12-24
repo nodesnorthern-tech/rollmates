@@ -45,25 +45,26 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
   <div id="help">WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse</div>
 </div>
 <div class="panel" id="home"><div class="card">
-  <h1>Rollmates</h1><p>Two hamsters, chained together. A very tall, very messy house.</p>
+  <h1>Rollmates</h1><p>Two hamsters, two games, one very tall and very messy house.</p>
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label>
   <div class="row"><button class="main" id="create">Create a room</button></div>
   <div class="row"><input id="joincode" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="join">Join room</button></div>
   <div class="row"><button id="solo">Practice alone</button><button id="local">Share one keyboard</button></div>
   <p id="msg" role="status"></p>
-  <p class="keys"><b>WASD</b> rolls, <b>Space</b> jumps, <b>Shift</b> holds on. If your partner falls, <b>hold Shift</b> or you go too. If you are the one dangling, <b>hold Space</b> to climb back up.</p>
+  <p class="keys"><b>Chained:</b> two balls on a chain, rolling and jumping.<br><b>One wheel each:</b> a cart with no steering and no jump. You pick the game in the room.</p>
 </div></div>
 <div class="panel" id="lobby" hidden><div class="card">
   <h2 id="ltitle"></h2>
   <div id="codebox"><div>Send this to the other hamster:</div><div id="code"></div><button id="copy">Copy</button></div>
   <p id="lstatus" role="status"></p>
   <div id="stats"></div>
-  <div id="hostctl"><div class="row pick" id="modes"></div><p id="mdesc"></p><label id="fromrow">Start at <select id="from"></select></label>
+  <div id="hostctl"><div class="row pick" id="games"></div><p id="gdesc"></p><div class="row pick" id="modes"></div><p id="mdesc"></p><label id="fromrow">Start at <select id="from"></select></label>
   <div class="row"><button class="main" id="start">Start rolling</button></div></div>
   <div class="row"><button id="leave">Leave</button></div>
 </div></div>
 <div id="ver"></div>
-<script src="net.js?v=2.1"></script>
-<script src="sim.js?v=2.1"></script>
-<script type="module" src="game.js?v=2.1"></script>
+<script src="net.js?v=3.0"></script>
+<script src="sim.js?v=3.0"></script>
+<script src="wheels.js?v=3.0"></script>
+<script type="module" src="game.js?v=3.0"></script>
 </body></html>
