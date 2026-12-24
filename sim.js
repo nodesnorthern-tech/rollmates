@@ -1,7 +1,7 @@
 // Rollmates simulation: physics, sections and rules. No graphics here, so test.js can run it in Node.
 (function(root){
 'use strict';
-const R=.8,G=25,JUMP=11.4,CLIMB=9.5,VMAX=10.5,LEN=5.8,NODES=12,CORNER=34,ROOM=45,PAD=5;
+const R=1,G=25,JUMP=11.4,CLIMB=9.5,VMAX=10.5,LEN=6.6,NODES=12,CORNER=34,ROOM=45,PAD=5;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]);
 const cl=(v,a,b)=>v<a?a:v>b?b:v;
 const qAxis=(x,y,z,a)=>{const s=Math.sin(a/2);return[x*s,y*s,z*s,Math.cos(a/2)]};
@@ -14,6 +14,8 @@ const GRIP={wood:.45,book:.6,butter:.03,metal:.2,move:2.2,disc:1.1,floor:.8,soft
 /* ---------- sections: x runs along the wall, z points into the room, y is the top surface ---------- */
 const NAMES=['Book ramp','Domino books','Pencils and mugs','Butter counter','Rolling cans','The toaster','Narrow shelves','Swinging lamps','Record player','The big fan','Metronomes','The gutter'];
 const RISE=[7,8,7,5,8,10,6,5,5,6,7,7];
+// a ball is heavy: the hamster has to run to get it going
+const ROLL=21;
 const smooth=x=>{x=cl(x,0,1);return x*x*(3-2*x)},kk=(S,i)=>S&&S.k?S.k[i]:0;
 // goes from 0 to 1 and back, waiting at both ends
 const shuttle=(t,move,wait)=>{const T=2*(move+wait),u=((t%T)+T)%T;return u<wait?0:u<wait+move?smooth((u-wait)/move):u<2*wait+move?1:1-smooth((u-2*wait-move)/move)};
@@ -138,10 +140,10 @@ function hit(p,r,c,A){
 // Everything that changes lives in S as plain data, so a snapshot of it can be sent, loaded and replayed.
 function create(opt={}){
   const map=maps[opt.map]?opt.map:0,world=maps[map].world,{colliders,winds,origin,local,dyns,drafts}=world;
-  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,base:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,over:0,slip0:0,slip1:0,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
+  const S={mode:opt.mode||'hard',t:0,clock:0,cp:opt.start||0,base:opt.start||0,cur:opt.start||0,best:opt.start||0,p:[[0,0,0],[0,0,0]],v:[[0,0,0],[0,0,0]],n:[],nv:[],len:LEN,g:[],both:0,pin:[0,0],top:[0,0,0],slip0:0,slip1:0,in:[blank(),blank()],jd:[0,0],jb:[0,0],gr:[0,0],off:[0,0],pop:0,snag:0,dead:0,done:false,falls:0,blame:[0,0],saves:[0,0],high:0,launch:0,need:0,k:dyns.map(d=>d.init),k0:dyns.map(d=>d.init),kv:dyns.map(()=>0),water:-9,climb:[0,0],aim:[null,null],think:[0,0]};
   const ev=[],emit=(k,o)=>ev.push({k,...o});
   place();
-  function straight(){const[a,b]=S.p;S.n=[];S.nv=[];for(let k=1;k<=NODES;k++){S.n.push(add(a,mul(sub(b,a),k/(NODES+1))));S.nv.push([0,0,0])}}
+  function straight(){const[a,b]=S.p;S.n=[];S.nv=[];for(let k=1;k<=NODES;k++){S.n.push(add(a,mul(sub(b,a),k/(NODES+1))));S.nv.push([0,0,0])}S.g=S.n.map(p=>p.slice());S.both=0;S.pin=[0,0]}
   function place(){const t=S.cp*Math.PI/2,s=[-Math.sin(t),0,Math.cos(t)],o=add(origin(S.cp),[0,R+.3,0]);S.p=[add(o,mul(s,-1.6)),add(o,mul(s,1.6))];S.v=[[0,0,0],[0,0,0]];S.gr=[0,0];S.len=LEN;S.dead=0;S.launch=0;S.climb=[0,0];S.high=o[1];S.cur=S.cp;dyns.forEach((d,i)=>{S.k[i]=S.k0[i]=d.init;S.kv[i]=0});S.water=o[1]-9;straight()}
   const reset=i=>{if(S.dead||S.done)return;S.falls++;S.blame[i]++;emit('giveup',{i});if(S.mode==='flood'){S.cp=S.best=S.base;S.clock=0}place();emit('spawn',{})};
   function step(dt){
@@ -156,11 +158,11 @@ function create(opt={}){
       if(I.j>S.jd[i]){S.jd[i]=I.j;S.jb[i]=.13}
       let x=cl(+I.x||0,-1,1),z=cl(+I.z||0,-1,1);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
       const ground=S.gr[i]>0;hold[i]=I.g&&ground?1:0;
-      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?4.2:32):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
+      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?4.2:ROLL):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
       if(S.jb[i]>0&&ground){v[1]=Math.max(JUMP,v[1]);S.gr[i]=0;S.jb[i]=0;hold[i]=0;emit('jump',{i})}
       const up=climb(i,near,dt);
       for(const w of winds){const l=local(w.sec,p),a=windAt(w,S.t);if(a&&l[0]>w.x0&&l[0]<w.x1&&l[1]>l[0]*.1-1&&l[1]<l[0]*.1+7&&Math.abs(l[2])<8&&!(l[2]<.5&&w.cover.some(x=>Math.abs(l[0]-x)<2.4))){const d=rot(qAxis(0,1,0,-w.sec*Math.PI/2),[0,0,1]),k=a*(hold[i]?.25:1)*dt;v[0]+=d[0]*k;v[2]+=d[2]*k}}
-      if(!up)v[1]-=G*dt;if(drafts.length)lift(drafts,local,p,v,dt);const sp=len(v);if(sp>32)for(let k=0;k<3;k++)v[k]*=32/sp;
+      if(!up)v[1]-=G*dt;if(drafts.length&&!up)lift(drafts,local,p,v,dt);const sp=len(v);if(sp>32)for(let k=0;k<3;k++)v[k]*=32/sp;
       for(let k=0;k<3;k++)p[k]+=v[k]*dt;
       for(const{c,A,B}of near){const H=hit(p,R,c,A);if(!H)continue;const n=H.n;for(let k=0;k<3;k++)p[k]+=n[k]*H.d;
         let sv=[0,0,0];if(c.at){sv=mul(sub(add(A.p,rot(A.q,H.near)),add(B.p,rot(B.q,H.near))),1/dt);if(len(sv)>40)sv=[0,0,0]}if(c.belt)sv=add(sv,rot(A.q,c.belt));
@@ -182,22 +184,22 @@ function create(opt={}){
     // falls
     const top=Math.max(S.p[0][1],S.p[1][1]),oy=origin(S.cp)[1],first=S.off[0]>S.off[1]?0:1;
     if(S.gr[0]>0||S.gr[1]>0){const y=S.gr[0]>0&&S.gr[1]>0?Math.max(S.p[0][1],S.p[1][1]):S.gr[0]>0?S.p[0][1]:S.p[1][1];if(S.high-y>4&&S.gr[0]>0&&S.gr[1]>0){S.falls++;const b=S.fell??first;S.blame[b]++;emit('fall',{i:b,d:Math.round(S.high-y)});S.high=y;if(!loose(S)&&y<oy+1.5)S.dead=1}else if(y>S.high||S.high-y<1.5)S.high=y;if(S.gr[0]>0&&S.gr[1]>0)S.fell=null}
-    for(let i=0;i<2;i++)if(S.climb[i]&&S.gr[i]>0){S.climb[i]=0;S.saves[1-i]++;emit('save',{i:1-i})}
+    for(let i=0;i<2;i++)if(S.climb[i]&&S.gr[i]>0){S.climb[i]=0;S.v[i][0]*=.15;S.v[i][2]*=.15;S.saves[1-i]++;emit('save',{i:1-i})}
     if(S.fell==null&&S.gr[0]<0&&S.gr[1]<0&&Math.max(S.off[0],S.off[1])>.9)S.fell=first;
     if(!loose(S)&&top<oy-4){S.falls++;const b=S.fell??first;S.blame[b]++;S.dead=.7;S.fell=null;emit('fall',{i:b,d:Math.round(Math.max(0,S.high-top))})}
   }
   // Climbing: while a hanging player holds jump they are carried along one smooth path, out from under the ledge,
   // up, and down onto a free spot beside their partner. Letting go drops them back onto the chain.
   function climb(i,near,dt){
-    const o=1-i,p=S.p[i],v=S.v[i],P=S.p[o],dy=P[1]-p[1];
-    if(!S.in[i].c||S.gr[i]>0||S.gr[o]<=0||S.climb[i]&&dy<-3){S.climb[i]=0;return false}
-    if(!S.climb[i]){if(S.off[i]<.12||dy<1||v[1]>2||len(sub(P,p))<LEN*.72&&dy<2.2)return false;S.climb[i]=.001;S.think[i]=0;emit('grab',{i})}
+    const o=1-i,p=S.p[i],v=S.v[i],two=S.gr[o]<=0&&(S.both||S.climb[i]>0&&S.pin[o]>0),P=two?[S.top[0],S.top[1]+R-.16,S.top[2]]:S.p[o],dy=P[1]-p[1];
+    if(!S.in[i].c||S.gr[i]>0||S.gr[o]<=0&&!two&&!(S.climb[i]&&S.pin[o]>0)||two&&S.climb[o]||S.climb[i]&&dy<-3){S.climb[i]=0;return false}
+    if(!S.climb[i]){if(S.off[i]<.12||dy<(two?.4:1)||v[1]>2||!two&&len(sub(P,p))<LEN*.72&&dy<2.2)return false;S.climb[i]=.001;S.think[i]=0;emit('grab',{i})}
     S.climb[i]+=dt;
-    const free=(x,y,z,r)=>!near.some(({c,A})=>hit([x,y,z],r,c,A)),clear=(x,z,y0,y1)=>{for(let y=y0;y<y1;y+=.9)if(!free(x,y,z,.72))return false;return free(x,y1,z,.72)};
-    const lift=P[1]+.55;
+    const free=(x,y,z,r)=>!near.some(({c,A})=>hit([x,y,z],r,c,A)),clear=(x,z,y0,y1)=>{for(let y=y0;y<y1;y+=.9)if(!free(x,y,z,R*.9))return false;return free(x,y1,z,R*.9)};
+    const lift=P[1]+.6,floor=(x,z)=>!free(x,P[1]-R+.1,z,.3)&&free(x,P[1]+.6,z,R*.88);
     if((S.think[i]-=dt)<=0){S.think[i]=.12;
       // where to stand: the nearest free ground around the partner
-      let best=null,bd=1e9;for(let k=0;k<16;k++){const a=k*Math.PI/8,x=P[0]+Math.cos(a)*1.75,z=P[2]+Math.sin(a)*1.75;if(free(x,P[1]-.7,z,.3)||!free(x,P[1]+.6,z,.7))continue;const d=Math.hypot(x-p[0],z-p[2]);if(d<bd){bd=d;best=[x,z]}}
+      let best=two&&floor(P[0],P[2])?[P[0],P[2]]:null,bd=best?0:1e9;for(let k=0;k<16;k++){const a=k*Math.PI/8,x=P[0]+Math.cos(a)*(2*R+.15),z=P[2]+Math.sin(a)*(2*R+.15);if(!floor(x,z))continue;const d=Math.hypot(x-p[0],z-p[2]);if(d<bd){bd=d;best=[x,z]}}
       const spot=best||[P[0],P[2]];
       // what to climb through: straight up if that is open, else the nearest open column
       let col=null;if(p[1]<lift-.25&&!clear(p[0],p[2],p[1]+.3,lift)){let cd=1e9;for(let r=.5;r<=4.6&&!col;r+=.45){for(let k=0;k<16;k++){const a=k*Math.PI/8,x=p[0]+Math.cos(a)*r,z=p[2]+Math.sin(a)*r,d=Math.hypot(x-spot[0],z-spot[1]);if(d<cd&&clear(x,z,p[1],lift)){cd=d;col=[x,z]}}}}
@@ -209,24 +211,36 @@ function create(opt={}){
   // The chain runs over edges instead of through them. Its links never tug a ball by snagging: a ball only feels it when
   // the straight line, or the way over an edge it hangs from, uses up the whole length. It tightens over the last bit, so no hard jerk.
   function chain(dt,near,hold){
-    const N=NODES,w=[hold[0]?(S.slip0?.45:.02):1,hold[1]?(S.slip1?.45:.02):1],W=w[0]+w[1],L=S.len/(N+1),old=[S.p[0].slice(),...S.n.map(p=>p.slice()),S.p[1].slice()];
-    const path=()=>{let t=0,a=S.p[0];for(let i=0;i<=N;i++){const b=i<N?S.n[i]:S.p[1];t+=len(sub(b,a));a=b}return t};
-    // who hangs over an edge: in the air, coming down, with a partner standing clearly higher
-    let hang=-1;for(let i=0;i<2;i++)if(S.gr[i]<=0&&S.off[i]>.2&&!S.climb[i]&&S.gr[1-i]>0&&S.p[1-i][1]>S.p[i][1]+.9&&S.v[i][1]<1.5)hang=i;
+    const N=NODES,w=[hold[0]?(S.slip0?.45:.02):1,hold[1]?(S.slip1?.45:.02):1],L=S.len/(N+1),old=[S.p[0].slice(),...S.n.map(p=>p.slice()),S.p[1].slice()];
+    // a tight string between the two, that remembers which side of everything it went past. It says what really holds you
+    if(len(sub(S.g[0],S.p[0]))>3||len(sub(S.g[N-1],S.p[1]))>3)S.g=S.n.map((_,k)=>add(S.p[0],mul(sub(S.p[1],S.p[0]),(k+1)/(N+1))));
+    const gs=S.g,at=k=>k<0?S.p[0]:k>=N?S.p[1]:gs[k];let wrap=0,tl=0,top=null;
+    const mid=mul(add(S.p[0],S.p[1]),.5),close=near.filter(({c,A})=>{const e=sub(mid,A.p);return dot(e,e)<(c.rad+4.4)**2});
+    for(let it=0;it<6;it++)for(let q=0;q<N;q++){const k=it&1?N-1-q:q,a=at(k-1),b=at(k+1),p=gs[k],e=sub(mul(add(a,b),.5),p),el=len(e),f=el>.12?.12/el:1;for(let j=0;j<3;j++)p[j]+=e[j]*f;
+      for(const{c,A}of close){const H=hit(p,.16,c,A);if(H){for(let j=0;j<3;j++)p[j]+=H.n[j]*H.d;if(it===5)wrap++}}}
+    for(let k=0;k<=N;k++)tl+=len(sub(at(k),at(k-1)));for(const p of gs)if(!top||p[1]>top[1])top=p;
     let d=sub(S.p[1],S.p[0]),m=len(d)||1e-6,dir=[mul(d,1/m),mul(d,-1/m)],used=m;
-    if(hang>=0){const t=path();if(t>m*1.03&&S.over){used=Math.min(t,m*1.6);const a=sub(S.n[0],S.p[0]),b=sub(S.n[N-1],S.p[1]),la=len(a),lb=len(b);if(la>.05&&lb>.05)dir=[mul(a,1/la),mul(b,1/lb)]}}
+    const air=[0,1].map(i=>S.gr[i]<=0&&S.off[i]>.12),over=wrap>0&&tl>m*1.02&&(air[0]||air[1]);
+    if(over){used=tl;dir=[sub(gs[0],S.p[0]),sub(gs[N-1],S.p[1])].map((v,b)=>{const l=len(v);return l>.02?mul(v,1/l):dir[b]})}
+    // one on each side of something: the chain lies over it and you hold each other up
+    S.both=over&&air[0]&&air[1]&&top[1]>S.p[0][1]+.25&&top[1]>S.p[1][1]+.25?1:0;if(S.both)S.top=top.slice();
+    if(S.both&&!S.climb[0]&&!S.climb[1]){const s=(dot(S.v[0],dir[0])-dot(S.v[1],dir[1]))/2*(1-Math.exp(-9*dt));for(let q=0;q<3;q++){S.v[0][q]-=dir[0][q]*s;S.v[1][q]+=dir[1][q]*s}
+      // and iron does not slide along an edge
+      const h=Math.hypot(d[0],d[2])||1,ex=-d[2]/h,ez=d[0]/h,f=1-Math.exp(-12*dt);for(const v of S.v){const a=(v[0]*ex+v[2]*ez)*f;v[0]-=ex*a;v[2]-=ez*a}}
+    // while one climbs over, the chain is stuck fast on the edge and the other just hangs there
+    for(let b=0;b<2;b++){if(S.climb[1-b]&&S.both)S.pin[b]=1.8;S.pin[b]-=dt;if(S.pin[b]>0&&air[b]&&!S.climb[b]&&S.p[1-b][1]>S.p[b][1]+.5){const f=Math.exp(-5*dt);S.v[b][0]*=f;S.v[b][2]*=f;const a=dot(S.v[b],dir[b]);if(a<0)for(let q=0;q<3;q++)S.v[b][q]-=dir[b][q]*a;w[1-b]=.02}}
+    const W=w[0]+w[1];
     {const t=cl((used-S.len*.93)/(S.len*.07),0,1);if(t>0){const rel=-(dot(S.v[0],dir[0])+dot(S.v[1],dir[1]));if(rel>0){const k=(used>=S.len?1:1-Math.exp(-34*t*t*dt))*rel/W;for(let b=0;b<2;b++)for(let q=0;q<3;q++)S.v[b][q]+=dir[b][q]*k*w[b]}}
-      if(used>S.len){const q=Math.min(used-S.len,.12)*(used>m*1.02?.35:1)/W;for(let b=0;b<2;b++)for(let k=0;k<3;k++)S.p[b][k]+=dir[b][k]*q*w[b]}}
+      if(used>S.len){const q=Math.min(used-S.len,.12)*(over?.35:1)/W;for(let b=0;b<2;b++)for(let k=0;k<3;k++)S.p[b][k]+=dir[b][k]*q*w[b]}}
+    S.lost=tl>S.len*1.4?(S.lost||0)+dt:0;if(S.lost>1){straight();S.lost=0;emit('unsnag',{});return}
     // the links themselves
     const P=[S.p[0],...S.n,S.p[1]],drag=Math.exp(-.5*dt);
     for(let i=0;i<N;i++){const v=S.nv[i],p=S.n[i];v[1]-=G*dt;for(let k=0;k<3;k++){v[k]*=drag;p[k]+=v[k]*dt}}
     const pull=(a,b)=>{const d=sub(P[b],P[a]),m=len(d),wa=a?1:0,wb=b<=N?1:0;if(m<=L||!(wa+wb))return;const q=(m-L)/m/(wa+wb);for(let k=0;k<3;k++){P[a][k]+=d[k]*q*wa;P[b][k]-=d[k]*q*wb}};
-    let on=0;
     for(let it=0;it<18;it++){
       if(it&1)for(let i=0;i<=N;i++)pull(i,i+1);else for(let i=N;i>=0;i--)pull(i,i+1);
       if(it%4===3||it===17)for(let i=1;i<=N;i++)for(const{c,A}of near){const H=hit(P[i],.16,c,A);if(!H)continue;for(let k=0;k<3;k++)P[i][k]+=H.n[k]*H.d;
-        if(it===17){on++;const u=sub(P[i],old[i]),un=dot(u,H.n);for(let k=0;k<3;k++)P[i][k]-=(u[k]-H.n[k]*un)*.12}}} // iron on wood: it drags
-    S.over=on>0?1:0;
+        if(it===17){const u=sub(P[i],old[i]),un=dot(u,H.n);for(let k=0;k<3;k++)P[i][k]-=(u[k]-H.n[k]*un)*.12}}} // iron on wood: it drags
     let worst=0;for(let i=0;i<=N;i++)worst=Math.max(worst,len(sub(P[i+1],P[i]))/L);
     for(let i=0;i<N;i++){const v=mul(sub(P[i+1],old[i+1]),1/dt),m=len(v),q=m>24?24/m:1;S.nv[i]=mul(v,q)}
     // hopelessly snagged: ease it free instead of snapping it straight
@@ -239,7 +253,7 @@ function create(opt={}){
 const FLOOD=.06;
 // in these modes a fall is not the end: you land wherever you land
 const loose=S=>S.mode==='mercy'||S.mode==='flood';
-function flood(S,origin,emit,dt){const lag=Math.min(S.p[0][1],S.p[1][1])-S.water;S.water+=FLOOD*(lag>16?2.4:1)*dt;if(lag<.7){const b=S.p[0][1]<S.p[1][1]?0:1;S.falls++;S.blame[b]++;S.dead=3.2;S.fell=null;emit('drown',{i:b,n:S.cur,t:Math.floor(S.clock)});S.cp=S.best=S.base;return true}return false}
+function flood(S,origin,emit,dt){const lag=Math.min(S.p[0][1],S.p[1][1])-S.water;S.water+=FLOOD*(lag>16?2.4:1)*dt;if(lag<R-.1){const b=S.p[0][1]<S.p[1][1]?0:1;S.falls++;S.blame[b]++;S.dead=3.2;S.fell=null;emit('drown',{i:b,n:S.cur,t:Math.floor(S.clock)});S.cp=S.best=S.base;return true}return false}
 const saves=(mode,n)=>mode==='easy'||mode==='hard'&&n%3===0;
 const blank=()=>({x:0,z:0,g:0,c:0,j:0});
 root.Sim={vec:{add,sub,mul,dot,len,cl,qAxis,qMul,rot,inv},makeWorld,hit,world,maps,stepDyns,freshTouch,touch,lift,flood,loose,saves,curve,beside,smooth,shuttle,kk,G,R,ROOM,CORNER,TOP,NAMES,RISE,LEN,NODES,blank,colliders,winds,paths,origin,toWorld,local,pose,windAt,create};

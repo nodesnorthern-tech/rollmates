@@ -10,7 +10,7 @@ const CN=['Mattress springs','Hold the door','Weighing scales','Blinking tiles',
 const CR=[8,4,9,5,5,4,5,5,11.6,4.5,6,6];
 const cw=Sim.makeWorld(CN,CR,h=>{const{box,cyl,plank,flat,put}=h;
   // stations for something that hits: one crosses, the partner follows, both gather, then on to the next
-  const pass=(st,x,ok,last)=>{st.push([x+1.9,0,{w:ok,sp:10}]);if(!last)st.push([x+4.6,0,{f:[x+2.9,0],fw:ok}])},clear=z=>S=>{for(let u=.1;u<.8;u+=.05)if(Math.abs(z(S.t+u))<2.7)return false;return true};
+  const pass=(st,x,ok,last)=>{st.push([x+1.85,0,{w:ok,sp:10}]);if(!last)st.push([x+5.2,0,{f:[x+3,0],fw:ok}])},clear=z=>S=>{for(let u=.15;u<1;u+=.05)if(Math.abs(z(S.t+u))<2.7)return false;return true};
   const board={look:'board'},shelf={look:'shelf'};
   return[
   ()=>{ // springs throw you up to the next shelf
@@ -28,7 +28,7 @@ const cw=Sim.makeWorld(CN,CR,h=>{const{box,cyl,plank,flat,put}=h;
     const st=[[4,1.6]];P.forEach(({x,i},n)=>{st.push([x,1.7,{j:1,f:[x,-1.7]}],[x+3.4,1.7,{w:S=>S.k[i]<-.93,j:1}]);if(n<2)st.push([x+7,.6],[x+10.8,1])});
     [[49.4,7.2,.4],[53.6,7.9,-.6],[57.4,8.5,.6]].forEach(([x,yy,z],i)=>{cyl(x,yy-3,z,1.45,3,{look:'mug',color:i});st.push([x,z,{j:1}])});return[...st,[60.8,0,{j:1}],[64.6,0,{j:1}],[67,0]].filter(s=>s[0]!==60.8)},
   ()=>{ // a wave of solid tiles runs ahead of you
-    const st=[[3.6,0]];let n=0;const row=(x0,k,y0,dy,zs)=>{const T=8.6,t0=n++*2.6,L=[];for(let i=0;i<k;i++){const x=x0+i*4.3,ph=t0-i*1.6;h.blink(x,y0+i*dy,zs[i],3,3.2,T,ph,.75,{color:i});const c=t=>(((t+ph)%T)+T)%T;st.push([x,zs[i],{j:1,w:S=>i?c(S.t)<T*.75-2.2:c(S.t)<.8}])}};
+    const st=[[3.6,0]];let n=0;const row=(x0,k,y0,dy,zs)=>{const T=8.6,t0=n++*2.6,L=[];for(let i=0;i<k;i++){const x=x0+i*4.3,ph=t0-i*1.6;h.blink(x,y0+i*dy,zs[i],3,3.2,T,ph,.75,{color:i});const c=t=>(((t+ph)%T)+T)%T;st.push([x,zs[i],{j:1,w:S=>i?c(S.t)<T*.75-2.2:c(S.t)<.8,fw:S=>c(S.t)<T*.75-1.8}])}};
     row(8.6,4,.3,.35,[0,1,-.6,0]);flat(23.8,28,1.6,0,4,board);st.push([24.8,0,{j:1}],[27.2,0]);row(31.4,4,1.9,.35,[0,-1.2,.8,0]);flat(46.6,50.4,3.2,0,3.6,board);st.push([47.4,0,{j:1}],[49.6,0]);row(53.8,2,3.6,.5,[0,.8]);
     return[...st,[64,0,{j:1}],[67,0]]},
   ()=>{ // keep rolling against the turn
@@ -40,16 +40,16 @@ const cw=Sim.makeWorld(CN,CR,h=>{const{box,cyl,plank,flat,put}=h;
     st.push([9,0,{j:1}],[12.6,0],[16.6,0],[21.2,0,{j:1}],[23.6,0],[27,0],[30.4,0,{j:1}],[33.6,0],[36.8,0],[41.4,0,{j:1}],[43.8,0],[47.8,0,{j:1}],[51.6,0],[55.2,0],[59.6,0,{j:1}],[61,0]);return[...st,[64.6,0,{j:1}],[67,0]]},
   ()=>{ // a narrow shelf, and the books beside it do not like you
     plank([4.8,0,0],[32.6,2.4,0],2.6,shelf);plank([35.2,2.6,0],[63.2,5,0],2.4,shelf);const st=[[4,0],[7.4,0]];
-    [10,16.4,22.8,29.2,40.4,46.8,53.2].forEach((x,i)=>{const f=h.piston(x,x*.0865-.35,-1.9,3.9,1.2,2.6,3.4,i*1.25+(i%3)*.4,{color:i});if(i===4)st.push([32,0],[36.2,0,{j:1}],[38.6,0,{f:[37,0]}]);pass(st,x,S=>{for(let u=.1;u<1.15;u+=.08)if(f(S.t+u)>.03)return false;return true},i===3)});
-    return[...st,[59.6,0],[64,0],[67,0]]},
+    [10,17.3,24.6,40.6,47.9,55.2].forEach((x,i)=>{const f=h.piston(x,x*.0865-.35,-1.9,3.9,1.2,2.6,3.4,i*1.25+(i%3)*.4,{color:i});if(i===3)st.push([31.6,0],[36.2,0,{j:1}],[38.9,0,{f:[36.7,0]}]);pass(st,x,S=>{for(let u=.1;u<1.15;u+=.08)if(f(S.t+u)>.03)return false;return true})});
+    return[...st,[62,0],[64,0],[67,0]]},
   ()=>{ // the floor pulls back while the hammers swing
-    const st=[[4,0],[6.4,0]],y=x=>(x-5)*.082;flat(4.8,7.5,.12,0,3.6,board);[[9,1.7,0],[15.4,1.7,1.4],[21.8,2,.6],[37,1.9,0],[43.4,2.2,1],[49.8,2.2,2.2]].forEach(([x,sp,ph],i)=>{h.belt(x-1.5,x+1.5,y(x)-.05,y(x)+.05,0,3.6,i%2?3:-4);flat(x+1.5,x+4.9,y(x)+.25,0,3.6,board);const z=h.hammer(x,y(x),sp,ph,{w:1.4});if(i===3){flat(29.2,35.5,2.4,0,3.6,board);st.push([30.2,0,{j:1}],[35.1,0,{f:[33.5,0]}])}pass(st,x,clear(z))});flat(57.2,60.6,4.5,0,3.6,board);
-    return[...st,[58,0,{j:1}],[59.8,0],[64.6,0,{j:1}],[67,0]]},
+    const st=[[4,0],[6.4,0]],y=x=>(x-5)*.082;flat(4.8,7.5,.12,0,3.6,board);[[9,1.5,0],[16.3,1.6,1.4],[23.6,1.75,.6],[38,1.65,0],[45.3,1.8,1],[52.6,1.95,2.2]].forEach(([x,sp,ph],i)=>{h.belt(x-1.5,x+1.5,y(x)-.05,y(x)+.05,0,3.6,i%2?3:-4);flat(x+1.5,x+(i===5?8:5.8),y(x)+.25,0,3.6,board);const z=h.hammer(x,y(x),sp,ph,{w:1.4});if(i===3){flat(32.2,36.5,2.5,0,3.6,board);st.push([33.2,0,{j:1}],[35.9,0,{f:[33.8,0]}])}pass(st,x,clear(z))});
+    return[...st,[58.6,0],[64.6,0,{j:1}],[67,0]]},
   ()=>{ // ride the warm air
     const st=[[3.8,0]];let y=0;[[8,0,0],[21.6,0,1.6],[35.2,0,-1.6],[48.8,0,0]].forEach(([x,_,z],i)=>{if(i)0;flat(x-1.4,x+1.6,y,z,3.4,shelf);h.draft(x+3.2,z,1.55,y-3,y+4.6,7);flat(x+4.9,x+10,y+2.9,z,3.4,shelf);st.push([x+.6,z,i?{j:1}:{}],[x+6,z,{air:[x+3.2,z,y+3.9]}],[x+9,z]);y+=2.9});
     return[...st,[64,0,{j:1}],[67,0]]},
   ()=>{ // they hold two, just about
-    const st=[[4,0]],run=L=>L.forEach(([x,y,z])=>{h.biscuit(x,y,z,3.1,3.4,1.7);st.push([x,z,{sp:9,run:1}])});const y=x=>(x-5)*.07;flat(4.8,6.8,.1,0,4,board);
+    const st=[[4,0]],run=L=>L.forEach(([x,y,z])=>{h.biscuit(x,y,z,3.1,3.4,2.2);st.push([x,z,{sp:9,run:1}])});const y=x=>(x-5)*.07;flat(4.8,6.8,.1,0,4,board);
     run([8.4,11.8,15.2,18.6].map((x,i)=>[x,y(x),[0,0,.8,1.4][i]]));flat(20.4,24.6,1.2,1,4,board);st.push([21.4,1],[23.6,1]);run([26.8,30.2,33.6,37,40.4].map((x,i)=>[x,y(x),[.6,-.2,-1,-1.4,-1][i]]));flat(42.2,46.4,2.8,-.6,4,board);st.push([43.2,-.6],[45.6,-.4]);run([48.6,52,55.4,58.8].map((x,i)=>[x,y(x)+.1,[0,.6,.4,0][i]]));
     return[...st,[64.4,0,{j:1}],[67,0]]},
   ()=>{ // all aboard, both of you
@@ -59,8 +59,8 @@ const cw=Sim.makeWorld(CN,CR,h=>{const{box,cyl,plank,flat,put}=h;
     return[...st,[57.6,0,{j:1,w:end(c)}],[59.8,0],[64.4,0,{j:1}],[67,0]]},
   ()=>{ // hop from gear to gear, then a beam with something heavy above it
     const st=[[3.8,0]];[[8.6,.4,0,1.1],[13.8,1,.8,-1.4],[19,1.6,-.4,1.7],[24.2,2.2,.6,-1.9],[29.4,2.8,0,2.2]].forEach(([x,y,z,w],i)=>{put({shape:'cyl',h:[2,.3,2],look:'gear',color:i,mat:'disc',anim:t=>({p:[x,y-.3,z],q:qAxis(0,1,0,w*t)})});st.push([x,z,{j:1}])});flat(32.8,36.4,3.1,0,3.6,board);st.push([33.6,0,{j:1}],[35.8,0]);
-    plank([36.4,3.1,0],[60,5.2,0],1.1,{look:'beam'});for(const[x,sp,ph]of[[41,1.6,0],[47.4,1.8,1.2],[53.8,2,.5]]){const z=h.hammer(x,3.1+(x-36.4)*.089,sp,ph,{w:1.4});if(x===41)st.push([38.4,0]);pass(st,x,clear(z))}
-    return[...st,[59,0],[64.4,0,{j:1}],[67,0]]}
+    plank([36.4,3.1,0],[60,5.2,0],1.1,{look:'beam'});for(const[x,sp,ph]of[[41,1.6,0],[48.3,1.8,1.2],[55.6,2,.5]]){const z=h.hammer(x,3.1+(x-36.4)*.089,sp,ph,{w:1.4});if(x===41)st.push([38.4,0]);pass(st,x,clear(z),x>55)}
+    return[...st,[59.2,0],[64.4,0,{j:1}],[67,0]]}
   ]});
 Sim.maps.push({name:'Toy workshop',about:'New: springs, doors, scales, logs, warm air and clockwork. More teamwork, less room.',world:cw});
 

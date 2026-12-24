@@ -1,6 +1,6 @@
 // Two chained bots on the second map. Usage: node test-maps2.js [section] [seed]
 require('./sim.js');require('./wheels.js');require('./maps2.js');const Sim=globalThis.Sim,M=Sim.maps[1].world,only=process.argv[2];let bad=0;
-function tryIt(sec,seed,log){const g=Sim.create({map:1,start:sec,mode:'easy'}),S=g.S,P=M.paths[sec];S.t=seed*1.37;let k=0,T=0;const lead=seed%2,at=[-1,-1],phase=[0,0],jumped=[0,0],a=sec*Math.PI/2,C=Math.cos(a),N=Math.sin(a);
+function tryIt(sec,seed,log){const g=Sim.create({map:1,start:sec,mode:'easy'}),S=g.S,P=M.paths[sec];S.t=seed*1.37;let k=0,T=0;const lead=seed%2,at=[-1,-1],phase=[0,0],rose=[0,0],stay=[-1,-1],a=sec*Math.PI/2,C=Math.cos(a),N=Math.sin(a);
   const vel=v=>[C*v[0]+N*v[2],v[1],-N*v[0]+C*v[2]],spot=(i,who)=>{const s=P[i],o=s[2]||{};if(o.f&&who!==undefined&&who!==lead)return o.f;return o.at?o.at(S.t):[s[0],s[1]]};
   const ground=(p)=>M.colliders.some(c=>{if(c.on&&!c.on(S.t))return false;const A=Sim.pose(c,S.t,S);return Sim.hit(p,.3,c,A)});
   while(T<100){T+=1/120;const L=S.p.map(p=>M.local(sec,p));
@@ -9,10 +9,14 @@ function tryIt(sec,seed,log){const g=Sim.create({map:1,start:sec,mode:'easy'}),S
     {const n=P[k+1],o=n&&n[2]||{},near=k&&(P[k][2]||{}).f?at[f]===k:Math.hypot(L[f][0]-(k?spot(k-1,f)[0]:L[f][0]),L[f][2]-(k?spot(k-1,f)[1]:L[f][2]))<1;if(n&&at[lead]===k&&near&&S.gr[f]>0&&(!k||at[f]>=k-1)&&(!o.w||o.w(S)))k++}
     want[lead]=k;want[f]=at[lead]===k&&k&&(P[k][2]||{}).f?k:Math.max(-1,k-1);
     for(const i of[0,1]){const I=S.in[i],l=L[i],j=want[i];I.x=I.z=0;I.g=1;I.c=0;const v=vel(S.v[i]),air=S.gr[i]<=0;
-      if(air&&S.off[i]>.5&&L[1-i][1]>l[1]+1.4&&S.gr[1-i]>0){I.c=1}
+      if(air&&S.off[i]>.5&&L[1-i][1]>l[1]+1.4&&S.gr[1-i]>0||S.climb[i]>0){I.c=1}
       if(j<0){continue}
       const o=P[j][2]||{},[x,z]=spot(j,i);let tx=x,tz=z,sp=o.sp||7.5;
       if(at[i]>j)at[i]=j-1;
+      // climbed straight up to the partner: that counts as being there
+      if(S.climb[i]>0)rose[i]=1;const was=rose[i];if(!air)rose[i]=0;
+      if(was&&i===f&&!air&&at[lead]===k&&at[i]<k-1&&Math.abs(l[1]-L[lead][1])<.6&&Math.hypot(l[0]-L[lead][0],l[2]-L[lead][2])<3.4){at[i]=stay[i]=k-1;phase[i]=0;continue}
+      if(at[i]===j&&stay[i]===j)continue;
       const d=Math.hypot(x-l[0],z-l[2]);
       if(at[i]===j){if(d>1.1||air&&S.off[i]>.25&&!o.m&&d>.7){at[i]=j-1;phase[i]=0}else{if(o.m||d>.5){I.g=0;const ex=(tx-l[0])*4-v[0],ez=(tz-l[2])*4-v[2],m=Math.max(.5,Math.hypot(ex,ez));I.x=(C*ex-N*ez)/m;I.z=(N*ex+C*ez)/m}continue}}
       // partner waits until the leader has made room
