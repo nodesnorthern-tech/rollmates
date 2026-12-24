@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-const VERSION='3.0'; // keep version.txt and the ?v= links in index.html the same
+const VERSION='3.1'; // keep version.txt and the ?v= links in index.html the same
 const Sim=window.Sim,Wheels=window.Wheels,GAMES={chain:Sim,wheels:Wheels},$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const COL=['#f08a2c','#9aa7b8'];
@@ -168,15 +168,20 @@ let shake=0,toast=0;
 const msg=t=>$('msg').textContent=t;
 const cleanName=(s,d)=>String(s??'').replace(/[^\p{L}\p{N} _.!-]/gu,'').trim().slice(0,12)||d;
 const myName=d=>cleanName($('name').value,d);
-const NET={relays:'None of the meeting servers answered. Check your internet, or turn off a VPN or ad blocker and try again.',missing:'No room with that code. Is the room still open?',blocked:'Found the room, but your two networks could not connect directly. Try a phone hotspot on one side.',old:'You have different versions. Both of you should refresh the page.',full:'That room already has two hamsters.'};
+const NET={relays:'None of the meeting servers answered. Check your internet, or turn off a VPN or ad blocker and try again.',missing:'No room with that code. Check the letters, and that the room is still open on the other screen.',blocked:'Found the room, but the connection kept failing. Try once more, or try a phone hotspot on one side.',old:'You have different versions. Both of you should refresh the page.',full:'That room already has two hamsters.'};
 const reason=t=>NET[t]||'Could not connect. Try again.';
+// a player who went quiet does not keep their seat
+const taken=()=>!!(conn&&conn.open&&performance.now()-lastHeard<2500);
 function host(){
-  leave();const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';crypto.getRandomValues(new Uint32Array(5)).forEach(n=>code+=L[n%L.length]);msg('Opening a room…');$('create').disabled=true;
-  const me=peer=Net.host(code,m=>m.v!==VERSION?'old':conn&&conn.open?'full':'');
+  leave();const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  // your room keeps its code, so an old code or link still finds you after a refresh
+  let code=store('room')||'';if(!/^[A-HJKMNP-Z2-9]{5}$/.test(code)){code='';crypto.getRandomValues(new Uint32Array(5)).forEach(n=>code+=L[n%L.length]);store('room',code)}msg('Opening a room…');$('create').disabled=true;
+  const me=peer=Net.host(code,m=>m.v!==VERSION?'old':taken()?'full':'');
   me.on('open',()=>{if(peer!==me||role==='host')return;$('create').disabled=false;msg('');role='host';myIdx=focus=0;names=[myName('Orange'),'Grey'];$('code').textContent=code;menu()});
+  me.on('down',()=>{if(peer===me&&role==='host'&&!conn)menu('Lost the internet for a moment. Reconnecting, keep this open…')});me.on('up',()=>{if(peer===me&&role==='host'&&!conn&&phase!=='play')menu()});
   me.on('error',e=>{if(role!=='host'&&peer===me){leave();msg(reason(e.type))}});
   me.on('connection',c=>{
-    c.on('open',()=>{if(peer!==me||conn&&conn.open)return c.close();conn=c;ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
+    c.on('open',()=>{if(peer!==me||taken())return c.close();const old=conn;conn=c;if(old)old.close();ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
     c.on('data',d=>{if(c!==conn||!d||typeof d!=='object')return;lastHeard=performance.now();if(phase!=='play'||!S)return;
       if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
     c.on('close',()=>{if(c===conn)lostGuest()})});
@@ -210,7 +215,7 @@ function tick(){
     if(both()){S.in[0]={...mine};S.in[1]={...other}}else if(role==='solo'){S.in[focus]={...mine};S.in[1-focus]={x:0,z:0,g:1,c:mine.c,j:S.jd[1-focus]}}else{S.in[0]={...mine};S.in[1]=role==='local'?{...other}:guestIn}
     W.advance(dt);const ev=W.ev.splice(0),out=ev.filter(e=>e.k!=='bump').concat(ev.filter(e=>e.k==='bump').slice(0,1));out.forEach(fx);if(role==='host'&&conn)outbox.push(...out);
     if(S.done){phase='over';setTimeout(()=>{if(phase==='over')menu()},2600)}}
-  if(role==='host'&&conn&&conn.open){if(n%2===0){const dc=conn.dataChannel;if(!dc||dc.bufferedAmount<30000){conn.send(snap());outbox=[]}}
+  if(role==='host'&&conn&&conn.open){if(n%(conn.slow?4:2)===0){const dc=conn.dataChannel;if(!dc||dc.bufferedAmount<30000){conn.send(snap());outbox=[]}}
     if(now-lastHeard>9000){const c=conn;lostGuest();c.close()}}else if(!conn)outbox=[];
   if(role==='guest'&&conn&&conn.open){
     if(phase==='play'&&W){acc=Math.min(acc+dt,.1);while(acc>=1/60){acc-=1/60;const i={k:'i',id:++inId,x:Math.round(mine.x*100)/100,z:Math.round(mine.z*100)/100,g:mine.g,c:mine.c,j:mine.j};pending.push(i);if(pending.length>60)pending.shift();conn.send(i);S.in[1]=i;W.step(1/120);W.step(1/120);W.ev.length=0}}

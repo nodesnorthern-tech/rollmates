@@ -26,7 +26,7 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - `index.html`: page and styles. `version.txt` must match `VERSION` in `game.js`.
 
 ## Finding each other online (2.1)
-`net.js` replaces PeerJS, whose shared free server rate-limited us (HTTP 429, about an hour). Host and guest swap one hello through several public MQTT relays at once, and any one is enough. The hello is encrypted with a key made from the room code. After that the browsers talk directly over WebRTC. Dropped relays are retried with growing pauses.
+`net.js` replaces PeerJS, whose shared free server rate-limited us (HTTP 429, about an hour). Host and guest swap one hello through several public MQTT relays at once, and any one is enough. The hello is encrypted with a key made from the room code. After that the browsers talk directly over WebRTC. Dropped relays are retried with growing pauses. If no direct connection opens within 8 seconds (the free TURN server we used no longer exists), the game travels through a relay instead, encrypted, at 15 updates a second. Relays are pinged so a silently dead connection is replaced, and a host keeps the same room code between visits.
 
 ## Version 3
 - Two games, picked in the room. **Chained** is `sim.js`; **One wheel each** is `wheels.js`, which exposes the same functions so the page, camera and online play are shared.
