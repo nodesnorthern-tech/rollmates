@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import{mergeGeometries}from'three/addons/utils/BufferGeometryUtils.js';
-import{toon,glow,createFx}from'./fx.js?v=4.2';
-const VERSION='4.2'; // keep version.txt, the ?v= links in index.html and the fx.js import the same
-const Sim=window.Sim,Wheels=window.Wheels,GAMES={chain:Sim,wheels:Wheels},$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
+import{toon,glow,createFx}from'./fx.js?v=5.0';
+const VERSION='5.0'; // keep version.txt, the ?v= links in index.html and the fx.js import the same
+const Sim=window.Sim,Wheels=window.Wheels,Plane=window.Plane,GAMES={chain:Sim,wheels:Wheels,plane:Plane},$=id=>document.getElementById(id),V=(a)=>new THREE.Vector3(...a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const COL=['#f08a2c','#9aa7b8'];
 
@@ -38,6 +38,8 @@ function label(s,bg,fg='#fff'){return tex(128,96,(g,w,h)=>{g.fillStyle=bg;g.fill
 function look(c){const o=new THREE.Group(),[x,y,z]=c.h.map(v=>v*2),k=c.color||0,gay=GAY[k%GAY.length];
   switch(c.look){
     case'none':return null;
+    case'pole2':{const p=['#e2574c','#f2b134','#3d9fa8','#7d68b5','#69a84f'][k%5];mesh(C(x/2,y,20),mat(p,{roughness:.45}),null,o);for(let i=-3;i<4;i++)mesh(C(x/2+.03,.5,20),mat('#fff4dc'),[0,i*y/7.5,0],o);break}
+    case'blade':mesh(B(x,y,z),mat(k?'#3d9fa8':'#e2574c',{roughness:.4}),null,o);for(const e of[-1,1])mesh(B(x+.05,.5,z+.05),glow('#ffd95e',1.8),[0,e*(y/2-.4),0],o).castShadow=false;break;
     case'book':{const col=mat(BOOK[k%7],{roughness:.55});mesh(B(x,.14,z),col,[0,y/2-.07,0],o);mesh(B(x,.14,z),col,[0,-y/2+.07,0],o);mesh(B(x,y-.1,.14),col,[0,0,-z/2+.07],o);mesh(B(x-.3,y-.26,z-.4),mat('#f7ecd2'),[0,0,.05],o);const g=mat('#ffe3a0',{metalness:.3});mesh(B(.18,.02,z*.8),g,[-x/2+.6,y/2+.005,0],o);mesh(B(.18,.02,z*.8),g,[x/2-.6,y/2+.005,0],o);break}
     case'ruler':mesh(B(x,y,z),mat('#fff',{map:tiled(T.ruler,x/8,1)}),null,o);break;
     case'pencil':{const p=mesh(new THREE.CylinderGeometry(.29,.29,x,6),mat(k?'#f2b134':'#3d9fa8'),null,o);p.rotation.z=Math.PI/2;const t=mesh(new THREE.ConeGeometry(.29,.8,6),mat('#f1d3a2'),[x/2+.4,0,0],o);t.rotation.z=-Math.PI/2;const e=mesh(C(.3,.6,12),mat('#ee8fa0'),[-x/2-.2,0,0],o);e.rotation.z=Math.PI/2;break}
@@ -121,12 +123,16 @@ function junkyard(world,parent){const near=(x,y,z,d)=>world.colliders.some(c=>c.
     im.userData.L=L;parent.add(im);floats.push(im)})}
 function float(t){const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V3(),s=V3();for(const im of floats){im.userData.L.forEach((o,i)=>{im.setMatrixAt(i,m.compose(p.set(o.x,o.y+Math.sin(t*.4+o.a)*o.h,o.z),q.setFromEuler(e.set(o.w?o.b:0,o.a+t*o.w,o.w?Math.sin(t*.3+o.a)*.3:0)),s.setScalar(o.s)))});im.instanceMatrix.needsUpdate=true}}
 // every map is built the first time somebody looks at it
-const maps={},MOOD=['sunset','night','day'];
+const maps={},MOOD=['sunset','night','day'],moodOf=(g,n)=>g==='plane'?['sunset','day'][n]:MOOD[n];
+// rings to fly through: gold is next, white comes later, green is done. Blue ones are only markers, the rest is solid
+const hoopSets={},HOOP={next:glow('#ffc23a',2.6),later:mat('#fff4dc',{roughness:.4}),done:mat('#5f9a57',{roughness:.6}),mark:glow('#4fe3ff',2.2),soft:mat('#8fc4d6',{transparent:true,opacity:.45})};
+function hoops(world,parent,key){hoopSets[key]=world.rings.map(L=>L.map(g=>{const soft=g.gate||g.free,R=g.free?g.r*.55:g.gate?g.r:g.r+.16,o=mesh(new THREE.TorusGeometry(R,soft?.07:.15,10,48),HOOP.later,null,parent);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...g.n));o.position.set(...g.at(0));o.castShadow=!soft;o.raycast=()=>{};return{o,g,soft}}))}
 function build(g,n){const key=g+n;if(maps[key])return key;const world=GAMES[g].maps[n].world,m=maps[key]=new THREE.Group(),was=flags;scene.add(m);flags=flagSets[key]=[];
   if(GAMES[g].maps[n].open)junkyard(world,m);
   for(const c of world.colliders){if(c.sweep)m.add(sweep(world,c));const o=look(c);if(!o)continue;o.position.set(...c.p);o.quaternion.set(...c.q);m.add(o);c.obj=o}flags=was;
-  for(const w of world.winds)for(const x of[14,25,39,53]){const p=world.toWorld(w.sec,[x,x*.1+3.4,-9.6]),g=new THREE.Group();g.position.set(...p.p);g.quaternion.set(...p.q);mesh(new THREE.TorusGeometry(3,.18,10,40),mat('#e8e2d6'),null,g);const b=new THREE.Group();for(let k=0;k<4;k++){const q=new THREE.Group();q.rotation.z=k*Math.PI/2;const v=mesh(B(1,2.6,.12),mat('#3d9fa8'),[0,1.5,0],q);v.rotation.y=.5;b.add(q)}g.add(b);mesh(C(.5,.6,20),glow('#ff6a50',1.6),null,g).rotation.x=Math.PI/2;m.add(g);fans.push({b,w,sp:0,x})}
-  FX.dress(world,MOOD[n],m);return key}
+  if(world.rings)hoops(world,m,key);
+  for(const w of world.winds)for(const x of g==='plane'?[(w.x0+w.x1)/2]:[14,25,39,53]){const back=w.vz<0,p=world.toWorld(w.sec,g==='plane'?[x,5,back?11:-9.6]:[x,x*.1+3.4,-9.6],back?[0,1,0,0]:undefined),F=new THREE.Group();F.position.set(...p.p);F.quaternion.set(...p.q);mesh(new THREE.TorusGeometry(3,.18,10,40),mat('#e8e2d6'),null,F);const b=new THREE.Group();for(let k=0;k<4;k++){const q=new THREE.Group();q.rotation.z=k*Math.PI/2;const v=mesh(B(1,2.6,.12),mat('#3d9fa8'),[0,1.5,0],q);v.rotation.y=.5;b.add(q)}F.add(b);mesh(C(.5,.6,20),glow('#ff6a50',1.6),null,F).rotation.x=Math.PI/2;m.add(F);fans.push({b,w,sp:0,x,world})}
+  FX.dress(world,moodOf(g,n),m);return key}
 
 /* ---------- the house ---------- */
 const R0=Sim.ROOM,WALLTOP=75,before=scene.children.length;let grass;
@@ -179,8 +185,36 @@ function hamster(col,light){const g=new THREE.Group(),s=new THREE.SphereGeometry
   e(f,0,0,0,.36,.29,.27);e(w,.02,-.1,0,.3,.22,.24);e(f,.28,.12,0,.23,.21,.22);e(w,.36,.04,.1,.13,.11,.11);e(w,.36,.04,-.1,.13,.11,.11);e(pink,.5,.12,0,.035,.03,.04);
   for(const z of[-1,1]){e(f,.18,.32,z*.15,.05,.08,.08);e(pink,.205,.32,z*.15,.035,.05,.05);e(dark,.43,.19,z*.115,.042,.05,.042);e(mat('#fff',{emissive:'#fff'}),.462,.21,z*.12,.013,.015,.013)}
   g.userData.feet=[[.2,.12],[.2,-.12],[-.18,.13],[-.18,-.13]].map(([x,z])=>e(pink,x,-.28,z,.08,.05,.055));return g}
-const hams=[hamster('#e9852b','#fff0d6'),hamster('#8794a6','#f6f7fa')];hams.forEach((h,i)=>{h.scale.setScalar(1.25);balls[i].g.add(h);const w=wheels[i].rider=hamster(...[['#e9852b','#fff0d6'],['#8794a6','#f6f7fa']][i]);w.scale.setScalar(1.12);wheels[i].g.add(w)});
+const hams=[hamster('#e9852b','#fff0d6'),hamster('#8794a6','#f6f7fa')];hams.forEach((h,i)=>{h.scale.setScalar(1.55);balls[i].g.add(h);const w=wheels[i].rider=hamster(...[['#e9852b','#fff0d6'],['#8794a6','#f6f7fa']][i]);w.scale.setScalar(1.12);wheels[i].g.add(w)});
+const plane=new THREE.Group(),prop=new THREE.Group(),guide=mesh(new THREE.ConeGeometry(.22,.8,14),glow('#ffc23a',2.4),null,scene),pilots=[];scene.add(plane);guide.castShadow=false;
+{const red=mat('#d9483b',{roughness:.4}),cream=mat('#fff0cf',{roughness:.6}),dark=mat('#3b2417'),wing=mat('#fff',{map:tiled(T.stripe2||T.board,1,2),roughness:.6}),part=(g,m,p,r)=>{const o=mesh(g,m,p,plane);if(r)o.rotation.set(...r);return o};
+ part(new THREE.CylinderGeometry(.24,.52,2.5,24),red,[-.75,0,0],[0,0,Math.PI/2]);part(new THREE.CylinderGeometry(.52,.44,.9,24),red,[.95,0,0],[0,0,-Math.PI/2]);part(new THREE.CylinderGeometry(.46,.3,.25,24),cream,[1.5,0,0],[0,0,-Math.PI/2]);
+ part(B(1,.09,3.75),red,[.35,-.24,0]);part(B(1,.09,3.75),red,[.35,1.22,0]);for(const z of[-1.75,1.75]){part(B(1.02,.11,.3),cream,[.35,-.24,z]);part(B(1.02,.11,.3),cream,[.35,1.22,z])}
+ for(const z of[-1.35,1.35])for(const x of[.05,.65])part(C(.035,1.46,8),cream,[x,.49,z]);for(const z of[-.42,.42])for(const x of[.05,.7])part(C(.03,.9,8),dark,[x,.8,z]);
+ part(B(.6,.07,1.5),red,[-1.75,.12,0]);part(B(.55,.75,.07),cream,[-1.8,.48,0]);for(const z of[-.45,.45]){part(C(.2,.1,18),dark,[.75,-.78,z],[Math.PI/2,0,0]);part(C(.035,.55,8),dark,[.75,-.52,z*.8],[z>0?-.3:.3,0,0])}
+ for(const x of[.5,-.55]){const t=part(new THREE.TorusGeometry(.33,.05,8,24),dark,[x,.42,0],[Math.PI/2,0,0]);t.castShadow=false}
+ prop.position.set(1.72,0,0);plane.add(prop);mesh(B(.05,1.7,.16),mat('#8a5a2b'),null,prop);mesh(new THREE.SphereGeometry(.14,14,10),mat('#ffd04a'),null,prop);const blur=mesh(new THREE.CircleGeometry(.86,28),mat('#fff4dc',{transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}),null,prop);blur.rotation.y=Math.PI/2;blur.castShadow=false;
+ [['#e9852b','#fff0d6','#3f9fb8'],['#8794a6','#f6f7fa','#e2574c']].forEach(([a,b,c],i)=>{const h=hamster(a,b);h.scale.setScalar(1.05);h.position.set(i?-.55:.5,.52,0);plane.add(h);const f=mesh(B(.62,.12,.07),mat(c),[-.42,.02,0],h),g=mesh(new THREE.TorusGeometry(.2,.035,8,20),mat(c),[.3,.16,0],h);g.rotation.y=Math.PI/2;pilots.push({h,f})})}
+const att={yaw:0,pitch:0,roll:0};let trail=0;
+function drawPlane(st,dt,snap){const k=snap?1:1-Math.exp(-dt*26);att.yaw=turn(att.yaw,st.yaw,k);att.pitch+=(st.pitch-att.pitch)*k;att.roll+=(st.roll-att.roll)*k;const q=Plane.facing(att).q;plane.quaternion.set(...q);
+  vA.set(-.02,.5,0).applyQuaternion(plane.quaternion);plane.position.copy(view.p[0]).add(view.p[1]).multiplyScalar(.5).sub(vA);plane.visible=!(S&&st.dead>0);const live=S&&!(st.dead>0);
+  prop.rotation.x+=dt*(S?38:6);if(!S||st.ready>0)plane.position.y+=Math.sin(clock*3)*.06;
+  pilots.forEach(({h,f},i)=>{squeakT[i]-=dt;const x=S?+st.in[i].x||0:0,pitchSeat=i===(st.sw?1:0);h.rotation.set(pitchSeat?0:x*.32,0,pitchSeat?x*.3:0);h.position.y=.52+(squeakT[i]>0?Math.abs(Math.sin(clock*22))*.16:0);f.rotation.set(0,Math.sin(clock*13+i)*.35,Math.sin(clock*17+i)*.2)});
+  if(live&&st.ready<=0&&(trail-=dt)<0){trail=.07;vA.set(-2,.1,0).applyQuaternion(plane.quaternion).add(plane.position);puff([vA.x,vA.y,vA.z],'#fff',1,.5,{g:-.4,op:.6,size:1.3,life:1.3})}
+  const L=hoopSets[game+mapN],cur=S?st.cur:0,pulse=1+Math.sin(clock*7)*.035;L.forEach((sec,i)=>sec.forEach((h,j)=>{const done=i<cur||i===cur&&j<st.ring,next=S&&i===cur&&j===st.ring;h.o.visible=i>=cur-1&&i<=cur+2;h.o.material=done?h.soft?HOOP.soft:HOOP.done:next?h.soft?HOOP.mark:HOOP.next:h.soft?HOOP.soft:HOOP.later;h.o.scale.setScalar(next&&h.soft?pulse:1);if(h.g.move)h.o.position.set(...h.g.at(S?S.t:clock))}));
+  const t=live&&cur<12&&L[cur][st.ring];guide.visible=!!t;if(t){guide.position.copy(plane.position);guide.position.y+=2.1;vB.copy(t.o.position).sub(plane.position).normalize();guide.quaternion.setFromUnitVectors(up,vB)}}
+// a small engine, only while you fly
+let hum=null;function engine(on,v){if(!AC)return;if(!hum){const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';f.type='lowpass';f.frequency.value=260;g.gain.value=0;o.connect(f).connect(g).connect(AC.destination);o.start();hum={o,g}}hum.g.gain.setTargetAtTime(on?.03:0,AC.currentTime,.12);hum.o.frequency.setTargetAtTime(52+v*5,AC.currentTime,.15)}
 const face=[0,0],squeakT=[0,0];
+// Running has nothing to do with how fast the ball turns: the legs go flat out the moment you push, and slip until the
+// ball has caught up. The hamster climbs the front wall while it slips, and is carried up the back wall when it stops running.
+const legs=[0,1].map(()=>({ph:0,run:0,tilt:0,drop:0}));
+function scamper(o,i,push,roll,dt,R,wild){const L=legs[i],slip=push*Math.max(0,1-Math.max(0,roll)),want=wild?1:push;L.run+=(want-L.run)*(1-Math.exp(-dt*(want>L.run?26:9)));L.ph+=dt*L.run*(wild?34:30+22*slip);
+  L.tilt+=((push?.12+.5*slip:-.42*Math.min(1,Math.abs(roll))*Math.sign(roll))-L.tilt)*(1-Math.exp(-dt*7));
+  const s=Math.sin(L.ph),g=L.run,a=L.tilt,x=Math.sin(a)*R,y=-Math.cos(a)*R+Math.abs(s)*.06*g;
+  o.userData.feet.forEach((f,j)=>{const q=L.ph+[0,.9,3.3,4.2][j];f.position.x=(j<2?.2:-.18)+Math.cos(q)*.15*g;f.position.y=-.28+Math.max(0,Math.sin(q))*.13*g;f.rotation.z=Math.cos(q)*.7*g});
+  if(slip>.45&&S&&(L.drop-=dt)<0){L.drop=.09;const p=view.p[i];puff([p.x,p.y+R*1.3,p.z],'#bfe9ff',1,2.4,{size:.8,life:.7})}
+  return{x,y,a:a+s*.09*g,wag:Math.cos(L.ph)*.07*g}}
 // particles
 const pg=new THREE.IcosahedronGeometry(1,0),parts=[];
 function puff(p,color,n,sp,o={}){for(let i=0;i<n&&parts.length<260;i++){const m=new THREE.Mesh(pg,o.glow?glow(color,2.6,{transparent:true}):mat(color,{transparent:true,opacity:o.op??.9}));m.position.set(p[0]+rnd(-.3,.3),p[1]+rnd(-.3,.3),p[2]+rnd(-.3,.3));const v=o.dir?[o.dir[0]*sp+rnd(-1,1),rnd(.3,1.6),o.dir[1]*sp+rnd(-1,1)]:[rnd(-1,1)*sp,rnd(.1,1.2)*sp,rnd(-1,1)*sp];const r=rnd(.05,.16)*(o.size||1);m.scale.set(r,r*(o.flat||1),r);scene.add(m);parts.push({m,v,t:rnd(.4,.9)*(o.life||1),g:o.g??9})}}
@@ -195,19 +229,23 @@ let role=null,myIdx=0,peer=null,conn=null,W=null,S=null,phase='home',mode='hard'
 const mine=Sim.blank(),other=Sim.blank(); // this keyboard's inputs; 'other' is player 2 on a shared keyboard
 let guestIn=Sim.blank(),ack=0,inId=0,pending=[];
 const G=()=>GAMES[game],Wd=()=>G().maps[mapN].world;
-const KINDS={chain:['Chained','Two balls on a chain. You each roll and jump. If one falls, the other gets dragged along.'],wheels:['One wheel each','One cart, two wheels, no steering and no jump. Each of you only rolls your own wheel forward, back, or brakes.']};
-const HELP={chain:'WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',wheels:'W forward, S backward, Space or Shift brake. To turn, one of you goes and the other stops.<br>Mouse or Q / E look, C countdown, F squeak, R give up, Esc free mouse',both:'Left wheel: W and S, left Shift brakes. Right wheel: up and down arrows, right Shift brakes. Space brakes both.<br>Mouse or Q / E look, R give up, Esc free mouse'};
-const both=()=>game==='wheels'&&(role==='solo'||role==='local'); // one keyboard drives both wheels
-function setGame(g,n=mapN){game=KINDS[g]?g:'chain';mapN=G().maps[n]?+n:0;const key=build(game,mapN);for(const k in maps)maps[k].visible=k===key;flags=flagSets[key];FX.setMood(MOOD[mapN]);const open=!!G().maps[mapN].open;for(const o of house)o.visible=!open;grass.position.y=open?-.03:-.6;cart.visible=game==='wheels';chainMesh.visible=game==='chain';for(const b of balls)b.g.visible=game==='chain'}
+const KINDS={chain:['Chained','Two balls on a chain. You each roll and jump. If one falls, the other gets dragged along.'],wheels:['One wheel each','One cart, two wheels, no steering and no jump. Each of you only rolls your own wheel forward, back, or brakes.'],plane:['Two pilots','One toy plane that never stops. One of you only has up and down, the other only left and right.']};
+const HELP={plane:'One pilot: W up, S down. The other: A left, D right. Space or Shift slows down, C swaps seats<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',plane2:'W up, S down, A left, D right (arrows work too). Space or Shift slows down<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',chain:'WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse',wheels:'W forward, S backward, Space or Shift brake. To turn, one of you goes and the other stops.<br>Mouse or Q / E look, C countdown, F squeak, R give up, Esc free mouse',both:'Left wheel: W and S, left Shift brakes. Right wheel: up and down arrows, right Shift brakes. Space brakes both.<br>Mouse or Q / E look, R give up, Esc free mouse'};
+const both=()=>game!=='chain'&&(role==='solo'||role==='local'); // one keyboard drives both wheels
+function setGame(g,n=mapN){game=KINDS[g]?g:'chain';mapN=G().maps[n]?+n:0;const key=build(game,mapN);for(const k in maps)maps[k].visible=k===key;flags=flagSets[key];FX.setMood(moodOf(game,mapN));const open=!!G().maps[mapN].open;for(const o of house)o.visible=!open;grass.position.y=open?-.03:-.6;cart.visible=game==='wheels';chainMesh.visible=game==='chain';plane.visible=game==='plane';guide.visible=false;for(const b of balls)b.g.visible=game==='chain'}
 const fresh=o=>G().create({map:mapN,mode,...o});
+const FLY={easy:'Every section saves. Crash and you go back to the start of the one you are in.',hard:'Only every third section saves: 4, 7 and 10. Crash and you go back to the last save.',flood:'Crashes put you back in your section, but the water keeps rising. Touch it and you start over from the very bottom.',mercy:'Nothing saves. One crash and you start over from the very first ring.'};
 const MODES={easy:['Kind','Every cushion saves. Fall and you go back one section at most.'],hard:['Difficult','Only every third cushion saves: 4, 7 and 10. Everything between is at risk.'],flood:['Rising water','One life. Nothing saves, falls are survivable, and the water never stops climbing. Touch it and you both start over from the very bottom.'],mercy:['No mercy','Nothing saves. You land where you land, even if that is the living room floor.']};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('rollmates-'+k);localStorage.setItem('rollmates-'+k,v)}catch{return null}};
-const cpKey=()=>(game==='wheels'?'cpw':'cp2')+(mapN||'');
+const cpKey=()=>(game==='plane'?'cpp':game==='wheels'?'cpw':'cp2')+(mapN||'');
 const nm=i=>names[i]||'Nobody';
-const WFALL=['{n} had ONE wheel.','{n} went first. The axle did the rest.','{n} said "go, go, go".','{n} braked. Or did not. Hard to say.','Was that {n}? That was {n}.','{n} thought left was right.','{n} blames the other wheel.'],FALL=['{n} had ONE job.','{n} took you both down.','{n} went first. The chain did the rest.','{n} said "trust me".','{n} would like to blame the chain.','Was that {n}? That was {n}.','{n} saw a sunflower seed.','{n} jumped without counting.'],FAR=['{d} down. That took a while to climb.','{d} straight down. Breathe.','{d}. Do not look at each other.'],SAVE=['{n} held on!','Saved by {n}. Say thank you.','{n} is the strong one.'];
+const CRASH=['{n} did that.','{n} said "I got it".','{n} thought the other one had it.','That one goes to {n}.','{n} saw it coming and did nothing.','{n} blames the wind.','Up, {n}. Or down. Or anything.'],WFALL=['{n} had ONE wheel.','{n} went first. The axle did the rest.','{n} said "go, go, go".','{n} braked. Or did not. Hard to say.','Was that {n}? That was {n}.','{n} thought left was right.','{n} blames the other wheel.'],FALL=['{n} had ONE job.','{n} took you both down.','{n} went first. The chain did the rest.','{n} said "trust me".','{n} would like to blame the chain.','Was that {n}? That was {n}.','{n} saw a sunflower seed.','{n} jumped without counting.'],FAR=['{d} down. That took a while to climb.','{d} straight down. Breathe.','{d}. Do not look at each other.'],SAVE=['{n} held on!','Saved by {n}. Say thank you.','{n} is the strong one.'];
 let sayT=0;function say(t,d=2.6){$('say').textContent=t;$('say').style.opacity=1;sayT=d}
 const cm=v=>Math.max(0,Math.round(v*5))+' cm';
 function fx(e){const i=e.i?1:0,n=nm(i),f=a=>pick(a).replaceAll('{n}',n).replaceAll('{d}',cm(+e.d||0)),P=view.p[i],p=[P.x,P.y,P.z],m=[(view.p[0].x+view.p[1].x)/2,(view.p[0].y+view.p[1].y)/2,(view.p[0].z+view.p[1].z)/2];switch(e.k){
+  case'ring':tone(660+60*(+e.n||0),990+60*(+e.n||0),.16,'triangle',.12);puff(m,'#ffd04a',10,5,{glow:1,size:.7});break;
+  case'crash':noise(.45,900,.5);tone(240,60,.4,'sawtooth',.08);shake=.5;puff(m,'#d9483b',16,9,{size:1.5});puff(m,'#fff0cf',12,8,{size:1.3});puff(m,'#ffb35c',12,6,{glow:1});say(e.why==='wall'?n+' flew off the map.':e.why==='high'?'Too high. '+n+' wanted to see space.':f(CRASH),3);break;
+  case'swap':tone(500,800,.12,'triangle',.1);say('Seats swapped! '+names[S&&S.sw?1:0]+' has up and down now.',2.6);break;
   case'jump':tone(i?230:280,i?520:640,.16,'triangle',.11);puff([p[0],p[1]-.7,p[2]],'#fff4dc',7,2.5,{g:2});break;
   case'grab':noise(.06,3800,.16);tone(420,760,.12,'triangle',.07);break;
   case'count':if(countT<=0){countT=3.99;countN=0}break;
@@ -252,7 +290,7 @@ function host(){
   me.on('connection',c=>{
     c.on('open',()=>{if(peer!==me||taken())return c.close();const old=conn;conn=c;if(old)old.close();ack=0;guestIn=Sim.blank();if(W)S.jd[1]=0;names[1]=cleanName(c.metadata.n,'Grey');lastHeard=performance.now();if(phase==='play')say(names[1]+' is back.');else menu()});
     c.on('data',d=>{if(c!==conn||!d||typeof d!=='object')return;lastHeard=performance.now();if(phase!=='play'||!S)return;
-      if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='c')W.ev.push({k:'count'});else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
+      if(d.k==='i'&&[d.id,d.x,d.z,d.j].every(Number.isFinite)&&d.id>ack){ack=d.id;guestIn={x:clamp(d.x,-1,1),z:clamp(d.z,-1,1),g:d.g?1:0,c:d.c?1:0,j:d.j}}else if(d.k==='r')W.reset(1);else if(d.k==='c'){if(game==='plane')W.swap();else if(game==='wheels')W.ev.push({k:'count'})}else if(d.k==='s')W.ev.push({k:'squeak',i:1})});
     c.on('close',()=>{if(c===conn)lostGuest()})});
 }
 function lostGuest(){conn=null;if(phase==='play'){guestIn={...Sim.blank(),j:guestIn.j,g:1};say(names[1]+' left. The same code still works, so they can rejoin.',8)}else menu(names[1]+' left. The same code still works.')}
@@ -295,21 +333,22 @@ try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessag
 
 /* ---------- menus ---------- */
 function start(){const from=$('fromrow').hidden?0:+$('from').value||0;W=fresh({start:from});S=W.S;for(const i of[mine,other])Object.assign(i,Sim.blank());S.jd=[0,guestIn.j];focus=myIdx;phase='play';for(const f of flags)if(f&&f.on){f.on=false;f.f.material=f.f.userData.off}view.snap=true;aimCam(true);play();say('Section '+(from+1)+': '+Wd().NAMES[from],3)}
-function play(){$('home').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('help').innerHTML=HELP[both()?'both':game];document.activeElement?.blur()}
+function play(){$('home').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('help').innerHTML=HELP[both()?game==='plane'?'plane2':'both':game];document.activeElement?.blur()}
 function menu(note){
   if(!role)return;const h=role!=='guest',two=!!(conn&&conn.open),over=phase==='over'&&S;
   $('home').hidden=true;$('lobby').hidden=false;$('hud').hidden=true;document.exitPointerLock?.();
   $('ltitle').textContent=over?'You got the golden seed!':role==='solo'?'Practice':role==='local'?'One keyboard, two hamsters':h?'Your room':'You\'re in!';
   $('codebox').hidden=role!=='host'||two;$('hostctl').hidden=!h;
-  $('lstatus').textContent=note||(both()?(role==='solo'?'You drive both wheels: W and S for the left one, up and down arrows for the right one.':'Left wheel: W, S and left Shift. Right wheel: up, down and right Shift.'):role==='solo'?'You drive one hamster at a time. Tab swaps, and the other one holds on tight.':role==='local'?'Left: WASD, Space, left Shift. Right: arrows, Enter, right Shift.':h?(two?names[1]+' is here. Pick a game and how cruel it should be.':'Waiting for the other hamster…'):'Waiting for '+names[0]+' to start. Game: '+KINDS[game][0]+' on '+G().maps[mapN].name+'. '+KINDS[game][1]);
+  $('lstatus').textContent=note||(game==='plane'&&both()?'You fly with both seats: W and S for up and down, A and D for left and right.':both()?(role==='solo'?'You drive both wheels: W and S for the left one, up and down arrows for the right one.':'Left wheel: W, S and left Shift. Right wheel: up, down and right Shift.'):role==='solo'?'You drive one hamster at a time. Tab swaps, and the other one holds on tight.':role==='local'?'Left: WASD, Space, left Shift. Right: arrows, Enter, right Shift.':h?(two?names[1]+' is here. Pick a game and how cruel it should be.':'Waiting for the other hamster…'):'Waiting for '+names[0]+' to start. Game: '+KINDS[game][0]+' on '+G().maps[mapN].name+'. '+KINDS[game][1]);
   $('stats').replaceChildren();
-  if(over){const t=document.createElement('table'),row=(a,th)=>{const r=t.insertRow();a.forEach(x=>{const c=document.createElement(th?'th':'td');c.textContent=x;r.append(c)})};row(['',names[0],names[1]],1);row(['Falls they started',...S.blame]);if(game==='chain')row(['Rescues',...S.saves]);
-    const p=document.createElement('p');p.textContent='Time '+time(S.clock)+', '+plural(S.falls,'fall')+'.'+(role==='solo'?'':S.blame[0]===S.blame[1]?' Equally guilty.':' Dinner is on '+names[S.blame[0]>S.blame[1]?0:1]+'.');$('stats').append(p,t)}
+  if(over){const t=document.createElement('table'),row=(a,th)=>{const r=t.insertRow();a.forEach(x=>{const c=document.createElement(th?'th':'td');c.textContent=x;r.append(c)})};row(['',names[0],names[1]],1);row([game==='plane'?'Crashes they caused':'Falls they started',...S.blame]);if(game==='chain')row(['Rescues',...S.saves]);
+    const p=document.createElement('p');p.textContent='Time '+time(S.clock)+', '+falls(S)+'.'+(role==='solo'?'':S.blame[0]===S.blame[1]?' Equally guilty.':' Dinner is on '+names[S.blame[0]>S.blame[1]?0:1]+'.');$('stats').append(p,t)}
   $('gdesc').textContent=KINDS[game][1];$('maps').replaceChildren(...G().maps.map((m,i)=>{const b=document.createElement('button');b.textContent=m.name;b.setAttribute('aria-pressed',i===mapN);b.onclick=()=>{if(i===mapN)return;setGame(game,i);W=S=null;if(phase==='over')phase='home';store('map',i);menu()};return b}));$('mapdesc').textContent=G().maps[mapN].about;$('games').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===game));
-  $('mdesc').textContent=MODES[mode][1];$('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+  $('mdesc').textContent=game==='plane'&&FLY[mode]||MODES[mode][1];$('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   const max=role==='solo'?11:Math.min(11,+store(cpKey())||0),sel=$('from'),was=sel.value;$('fromrow').hidden=mode==='mercy'||mode==='flood'||!max;sel.replaceChildren(...Array.from({length:max+1},(_,i)=>new Option('Section '+(i+1)+': '+Wd().NAMES[i],i)));sel.value=was&&+was<=max?was:0;
-  $('start').disabled=role==='host'&&!two;$('start').textContent=over?'Go again':'Start rolling';
+  $('start').disabled=role==='host'&&!two;$('start').textContent=over?'Go again':game==='plane'?'Take off':'Start rolling';
 }
+const falls=S=>game==='plane'?S.falls+(S.falls===1?' crash':' crashes'):plural(S.falls,'fall');
 const plural=(n,w)=>n+' '+w+(n===1?'':'s'),time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 for(const g in KINDS){const b=document.createElement('button');b.textContent=KINDS[g][0];b.dataset.g=g;b.onclick=()=>{if(g===game)return;setGame(g);W=S=null;if(phase==='over')phase='home';store('game',g);menu()};$('games').append(b)}
 setGame(store('game')||'chain',store('map')||0);
@@ -327,7 +366,9 @@ if(location.protocol.startsWith('http'))fetch('version.txt?'+Date.now(),{cache:'
 
 /* ---------- controls ---------- */
 let yaw=0,pitch=.46,dist=11,yawTo=null,lookT=9,dip=0,room=99,roomTo=99,peek=0;const ray=new THREE.Raycaster(),rayD=new THREE.Vector3(),rayP=new THREE.Vector3();const held={};
-function aimCam(now){const a=(S?Math.min(11,S.cur):0)*Math.PI/2;yawTo=a;if(now){yaw=a;yawTo=null}}
+// flown past the next ring without going through it?
+const missed=()=>{const g=Wd().rings[S.cur]?.[S.ring];if(!g||g.gate)return false;const c=g.at(S.t),d=(S.q[0]-c[0])*g.n[0]+(S.q[1]-c[1])*g.n[1]+(S.q[2]-c[2])*g.n[2];return d>2.5};
+function aimCam(now){if(game==='plane'){yawTo=null;if(now||view.snap)yaw=S?S.yaw:0;return}const a=(S?Math.min(11,S.cur):0)*Math.PI/2;yawTo=a;if(now){yaw=a;yawTo=null}}
 function lock(){if(role!=='local')$('view').requestPointerLock?.()?.catch?.(()=>{})}
 const send=o=>conn&&conn.open&&conn.send(o),active=()=>phase==='play'&&S&&$('lobby').hidden;
 const H=c=>held[c]?1:0;
@@ -335,13 +376,14 @@ function steer(){ // held keys become a direction relative to the camera
   const set=(o,f,s)=>{const l=Math.hypot(f,s)||1,c=Math.cos(yaw),n=Math.sin(yaw);f/=l;s/=l;o.x=c*f-n*s;o.z=n*f+c*s},loc=role==='local',on=active();
   const af=H('ArrowUp')-H('ArrowDown'),as=H('ArrowRight')-H('ArrowLeft');set(mine,on?H('KeyW')-H('KeyS')||(loc?0:af):0,on?H('KeyD')-H('KeyA')||(loc?0:as):0);
   mine.g=on&&(H('ShiftLeft')||!loc&&H('ShiftRight'))?1:0;mine.c=on&&H('Space')?1:0;
+  if(game==='plane'){const ud=on?H('KeyW')-H('KeyS')||af:0,lr=on?H('KeyD')-H('KeyA')||as:0,g=on&&(H('Space')||H('ShiftLeft')||H('ShiftRight'))?1:0;mine.z=mine.c=0;mine.g=g;if(both()){mine.x=ud;Object.assign(other,{x:lr,z:0,c:0,g})}else mine.x=S&&(S.sw?1:0)===myIdx?ud:lr;return}
   if(game==='wheels'){const w=H('KeyW')-H('KeyS'),b=H('Space');mine.z=mine.c=0;mine.x=on?both()?w:w||af:0;mine.g=on&&(b||H('ShiftLeft')||!both()&&H('ShiftRight'))?1:0;
     if(both()){other.x=on?af:0;other.z=other.c=0;other.g=on&&(b||H('ShiftRight')||H('Enter'))?1:0}return}
   if(loc){set(other,on?af:0,on?as:0);other.g=on&&H('ShiftRight')?1:0;other.c=on&&H('Enter')?1:0}}
 addEventListener('keydown',e=>{if(!active())return;if(e.code.startsWith('Arrow')||['Space','Enter','Tab'].includes(e.code))e.preventDefault();if(e.repeat)return;held[e.code]=1;const local=role==='local';
   if(e.code==='Space')mine.j++;else if(e.code==='Enter'&&local)other.j++;
   else if(e.code==='Tab'&&role==='solo'&&game==='chain'){focus=1-focus;mine.j=S.jd[focus];squeakT[focus]=.4}
-  else if(e.code==='KeyR'){if(role==='guest')send({k:'r'});else W.reset(focus)}else if(e.code==='KeyC'&&game==='wheels'&&!both()){if(role==='guest')send({k:'c'});else W.ev.push({k:'count'})}else if(e.code==='KeyF'){if(role==='guest')send({k:'s'});else W.ev.push({k:'squeak',i:focus})}});
+  else if(e.code==='KeyR'){if(role==='guest')send({k:'r'});else W.reset(focus)}else if(e.code==='KeyC'&&game!=='chain'&&!both()){if(role==='guest')send({k:'c'});else if(game==='plane')W.swap();else W.ev.push({k:'count'})}else if(e.code==='KeyF'){if(role==='guest')send({k:'s'});else W.ev.push({k:'squeak',i:focus})}});
 addEventListener('keyup',e=>{held[e.code]=0});
 addEventListener('blur',()=>{for(const k in held)held[k]=0});
 $('view').addEventListener('pointerdown',()=>{if(active()){audio();lock()}});
@@ -353,61 +395,64 @@ const V3=()=>new THREE.Vector3(),view={p:[V3(),V3()],n:Array.from({length:Sim.NO
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 const demo=Sim.create({mode:'easy'}).S;demo.p=[[-34,Sim.R,-34.6],[-33.4,Sim.R,-31.9]];demo.n=demo.n.map((_,k)=>{const t=(k+1)/(Sim.NODES+1);return[-34+.6*t+Math.sin(t*3.14)*1.2,.16+.64*(1-Math.min(1,Math.min(t,1-t)*5)),-34.6+2.7*t]});
 const demoW=Wheels.create({mode:'easy'}).S;demoW.p=[[-35.6,Wheels.R,-33.9],[-33.6,Wheels.R,-32.75]];
+const demoP=Plane.create({mode:'easy'}).S;demoP.yaw=.75;demoP.p=[[-34.6,1.75,-32.2],[-35.4,1.75,-33]];
 const X=V3(),Y=V3(),Z=V3(),up=new THREE.Vector3(0,1,0);let cartYaw=0;
 function drawCart(st,dt){
   Z.copy(view.p[1]).sub(view.p[0]).normalize();X.crossVectors(up,Z);if(X.lengthSq()<1e-4)X.set(1,0,0);X.normalize();Y.crossVectors(Z,X);M4.makeBasis(X,Y,Z);cartYaw=Math.atan2(X.z,X.x);
   axle.position.copy(view.p[0]).add(view.p[1]).multiplyScalar(.5);axle.quaternion.setFromUnitVectors(up,Z);
-  wheels.forEach((o,i)=>{const w=S?st.w[i]:0,I=st.in[i],go=S&&!I.g?I.x:0,run=clock*(5+Math.abs(w)*3),f=Math.min(1,Math.abs(w)/2),R=o.rider;o.g.position.copy(view.p[i]);o.g.quaternion.setFromRotationMatrix(M4);o.a-=w*dt/Wheels.R;o.spinner.rotation.z=o.a;
-    o.stop.visible=!!(S&&I.g);squeakT[i]-=dt;const dir=Math.abs(go)>.1?go:w<-.6?-1:1;face[i]+=((dir<0?Math.PI:0)-face[i])*(1-Math.exp(-dt*12));const lean=clamp(w*.035,-.3,.3)*Math.sign(Math.cos(face[i]));
-    R.rotation.set(0,face[i],lean+Math.sin(run)*.05*f);R.position.set(clamp(w*.03,-.22,.22),-.53+Math.abs(Math.sin(run))*.05*f+(squeakT[i]>0?Math.abs(Math.sin(clock*22))*.18:0),0);
-    R.userData.feet.forEach((q,j)=>q.position.y=-.28+Math.max(0,Math.sin(run*2+j*1.7))*.1*f)})}
+  wheels.forEach((o,i)=>{const w=S?st.w[i]:0,I=st.in[i],go=S&&!I.g?I.x:0,R=o.rider;o.g.position.copy(view.p[i]);o.g.quaternion.setFromRotationMatrix(M4);o.a-=w*dt/Wheels.R;o.spinner.rotation.z=o.a;
+    o.stop.visible=!!(S&&I.g);squeakT[i]-=dt;const dir=Math.abs(go)>.1?go:w<-.6?-1:1;face[i]+=((dir<0?Math.PI:0)-face[i])*(1-Math.exp(-dt*12));const J=scamper(R,i,Math.min(1,Math.abs(go)),w*dir/5,dt,.53);
+    R.rotation.set(J.wag,face[i],J.a);R.position.set(Math.cos(face[i])*J.x,J.y+(squeakT[i]>0?Math.abs(Math.sin(clock*22))*.18:0),0)})}
 const curve=new THREE.CatmullRomCurve3([view.p[0],...view.n,view.p[1]]);
 function frame(now){requestAnimationFrame(frame);const real=(now-prev)/1000,dt=Math.min(.05,real);prev=now;clock+=dt;
   const w=innerWidth,h=innerHeight,pr=Math.min(1.75,devicePixelRatio||1);if(gl.domElement.width!==Math.floor(w*pr)||gl.domElement.height!==Math.floor(h*pr)){gl.setPixelRatio(pr);gl.setSize(w,h,false);FX.size(w,h,pr);cam.aspect=w/h;cam.updateProjectionMatrix()}
-  const st=S||(game==='wheels'?demoW:demo),t=S?S.t:clock,k=1-Math.exp(-dt*(role==='guest'?26:48));
+  const st=S||(game==='plane'?demoP:game==='wheels'?demoW:demo),t=S?S.t:clock,k=1-Math.exp(-dt*(role==='guest'?26:48));
   for(const c of Wd().colliders)if(c.obj){if(c.at){const a=c.at(t,S);c.obj.position.set(...a.p);c.obj.quaternion.set(...a.q)}if(c.on){const u=c.obj.userData,l=c.left(t);c.obj.visible=c.on(t);if(u.blink)u.blink.color.copy(u.col).multiplyScalar(l<1&&Math.sin(clock*30)<0?.25:2.6)}}
   const jump=view.snap||view.p[0].distanceTo(vA.set(...st.p[0]))>9;view.snap=false;
   const go=(o,p)=>{vA.set(...p);jump?o.copy(vA):o.lerp(vA,k)};st.p.forEach((p,i)=>go(view.p[i],p));st.n.forEach((p,i)=>go(view.n[i],p));
   for(const b of belts){const m=b.t;if(b.side)m.offset.y-=b.v*dt*Math.sign(m.repeat.y);else m.offset.x-=b.v*dt*Math.sign(m.repeat.x)}
-  if(game==='wheels')drawCart(st,dt);
+  if(game==='wheels')drawCart(st,dt);else if(game==='plane')drawPlane(st,dt,jump);
   else balls.forEach((b,i)=>{const v=st.v[i],P=view.p[i],sp=Math.hypot(v[0],v[2]),I=st.in[i],o=hams[i];b.g.position.copy(P);
     if(sp>.01){vB.set(v[2],0,-v[0]).normalize();spin.setFromAxisAngle(vB,sp*dt/BR);b.shell.quaternion.premultiply(spin)}
     b.grip.visible=!!(S&&I.g&&st.gr[i]>0);b.grip.scale.setScalar(1+Math.sin(clock*14)*.05);
     if(S&&Math.hypot(I.x,I.z)>.2)face[i]=turn(face[i],Math.atan2(-I.z,I.x),1-Math.exp(-dt*13));else if(!S)face[i]=-.75;
-    squeakT[i]-=dt;const hang=S&&st.gr[i]<=0&&st.off[i]>.6,run=clock*(6+sp*2.4)+i*2,g=Math.min(1,sp);
-    o.rotation.set(hang?Math.sin(clock*17)*.3:0,face[i],hang?.7+Math.sin(clock*9)*.3:Math.sin(run)*.06*g);o.position.set(0,-.33+Math.abs(Math.sin(run))*.05*g+(squeakT[i]>0?Math.abs(Math.sin(clock*22))*.2:0),0);
-    o.userData.feet.forEach((f,j)=>f.position.y=-.28+Math.max(0,Math.sin((hang?clock*26:run*2)+j*1.7))*.1*(hang?1:g))});
+    squeakT[i]-=dt;const hang=S&&st.gr[i]<=0&&st.off[i]>.6,push=S&&!I.g?Math.min(1,Math.hypot(I.x,I.z)):0,fx=Math.cos(face[i]),fz=-Math.sin(face[i]),J=scamper(o,i,push,(v[0]*fx+v[2]*fz)/9,dt,BR*.42,hang||S&&I.c&&st.climb[i]);
+    o.rotation.set(hang?Math.sin(clock*17)*.3:J.wag,face[i],hang?.7+Math.sin(clock*9)*.3:J.a);o.position.set(fx*J.x,J.y+(squeakT[i]>0?Math.abs(Math.sin(clock*22))*.2:0),fz*J.x)});
   if(game==='chain'){const pts=curve.points;for(let i=0;i<LINKS;i++){const u=(i+.5)/LINKS;curve.getPoint(u,vA);curve.getTangent(u,vB);qa.setFromUnitVectors(fwd,vB);if(i%2)qa.multiply(qb);const hide=vA.distanceTo(pts[0])<BR*.9||vA.distanceTo(pts.at(-1))<BR*.9;const gap=pts[0].distanceTo(pts.at(-1))/LINKS;one.set(hide?0:Math.max(1,Math.min(2.2,gap*5.6)),hide?0:1,hide?0:1);chainMesh.setMatrixAt(i,M4.compose(vA,qa,one))}chainMesh.instanceMatrix.needsUpdate=true}
   {const d=view.p[0].distanceTo(view.p[1]),tt=S&&game==='chain'&&d>st.len*.96;if(tt&&!taut){noise(.08,5200,.13);tone(1900,1300,.05,'square',.018)}if(tt||d<st.len*.88)taut=tt}
-  const me=role==='local'||game==='wheels'?null:focus,Pm=me===null?null:view.p[me],Po=me===null?null:view.p[1-me];
+  const me=role==='local'||game!=='chain'?null:focus,Pm=me===null?null:view.p[me],Po=me===null?null:view.p[1-me];
   if(Pm)vB.copy(Pm).lerp(Po,S?.28:.5);else vB.copy(view.p[0]).add(view.p[1]).multiplyScalar(.5);if(jump)focusP.copy(vB);else focusP.lerp(vB,1-Math.exp(-dt*14));
   // moving scenery
   if(G().maps[mapN].open)float(clock);for(const c of Wd().colliders)if(c.turn&&c.obj)c.obj.userData.turn.rotation.z=c.turn(t);
-  if(game==='chain'&&!mapN)for(const f of fans){const a=Sim.windAt(f.w,t),soon=t%(f.w.on+f.w.off)>f.w.off-.6;f.sp+=((a?26:soon?12:2)-f.sp)*Math.min(1,dt*6);f.b.rotation.z+=f.sp*dt;if(a&&Math.random()<dt*22&&S&&Math.abs(S.cur-f.w.sec)<1.5){const p=Sim.toWorld(f.w.sec,[f.x+rnd(-4,4),f.x*.1+rnd(1,5),-8]).p,d=f.w.sec*Math.PI/2;puff(p,'#fff',1,17,{dir:[-Math.sin(d),Math.cos(d)],g:0,op:.6})}}
+  for(const f of fans)if(f.world===Wd()&&game==='plane'){const a=Plane.blow(f.w,t);f.sp+=((a?24:2)-f.sp)*Math.min(1,dt*6);f.b.rotation.z+=f.sp*dt;if(a&&S&&Math.abs(S.cur-f.w.sec)<1&&Math.random()<dt*30){const s=Math.sign(f.w.vz)||1,q=Wd().toWorld(f.w.sec,[rnd(f.w.x0,f.w.x1),rnd(1,9),-8*s]).p,d=f.w.sec*Math.PI/2;puff(q,'#fff',1,15,{dir:[-Math.sin(d)*s,Math.cos(d)*s],g:-Math.max(0,f.w.vy),op:.55})}}
+  if(game==='chain'&&!mapN)for(const f of fans){if(f.world!==Wd())continue;const a=Sim.windAt(f.w,t),soon=t%(f.w.on+f.w.off)>f.w.off-.6;f.sp+=((a?26:soon?12:2)-f.sp)*Math.min(1,dt*6);f.b.rotation.z+=f.sp*dt;if(a&&Math.random()<dt*22&&S&&Math.abs(S.cur-f.w.sec)<1.5){const p=Sim.toWorld(f.w.sec,[f.x+rnd(-4,4),f.x*.1+rnd(1,5),-8]).p,d=f.w.sec*Math.PI/2;puff(p,'#fff',1,17,{dir:[-Math.sin(d),Math.cos(d)],g:0,op:.6})}}
   for(const c of Wd().colliders){const u=c.obj&&c.obj.userData;if(u&&u.toast){toast=Math.max(0,toast-dt*1.6);u.toast.forEach(m=>m.position.y=c.h[1]-.6+toast*2.2+(S&&S.launch>0?rnd(-.05,.05):0))}if(u&&u.seed){u.seed.rotation.y+=dt*1.5;u.seed.position.y=4.4+Math.sin(clock*2)*.3;u.seed.visible=!(S&&S.done)}}
   flags.forEach((f,i)=>{if(f&&Math.abs(i-(S?S.cur:0))<2&&FX.quality)f.f.userData.cloth(dt,clock+i*2,vA.copy(f.f.getWorldPosition(vB)).distanceTo(focusP)<5?9:0)});
   if(S)flags.forEach((f,i)=>{if(f&&!f.on&&i<=S.cp){f.on=true;f.f.userData.off=f.f.material;f.f.material=mat('#fff',{map:label(String(i+1),'#e2641f'),side:THREE.DoubleSide,emissive:'#e2641f',emissiveIntensity:.5})}});
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t-=dt;if(p.t<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1);continue}p.v[1]-=p.g*dt;p.m.position.x+=p.v[0]*dt;p.m.position.y+=p.v[1]*dt;p.m.position.z+=p.v[2]*dt;p.m.rotation.x+=dt*7;p.m.material.opacity=Math.min(p.m.material.opacity,p.t*3)}
   // camera
   if(S&&phase!=='home'){lookT+=dt;if(held.KeyQ||held.KeyE){yaw+=(held.KeyE?1:-1)*2*dt;yawTo=null;lookT=0}
-    if(yawTo!==null){yaw=turn(yaw,yawTo,1-Math.exp(-dt*4));if(Math.abs(Math.sin((yaw-yawTo)/2))<.01)yawTo=null}else if(lookT>4&&Math.hypot(st.v[focus][0],st.v[focus][2])>1.5)yaw=turn(yaw,Math.min(11,S.cur)*Math.PI/2,1-Math.exp(-dt*.7));
+    if(yawTo!==null){yaw=turn(yaw,yawTo,1-Math.exp(-dt*4));if(Math.abs(Math.sin((yaw-yawTo)/2))<.01)yawTo=null}else if(game!=='plane'&&lookT>4&&Math.hypot(st.v[focus][0],st.v[focus][2])>1.5)yaw=turn(yaw,Math.min(11,S.cur)*Math.PI/2,1-Math.exp(-dt*.7));
+    if(game==='plane'){if(jump)yaw=S.yaw;else if(lookT>1)yaw=turn(yaw,S.yaw,1-Math.exp(-dt*3.2))}
     if(game==='wheels'&&yawTo===null&&lookT>1.2&&S.gr[0]>0&&S.gr[1]>0)yaw=turn(yaw,cartYaw,1-Math.exp(-dt*1.9));
-    dip+=((me!==null&&S&&S.gr[me]<=0&&S.off[me]>.45&&S.p[1-me][1]>S.p[me][1]+1.5?1:0)-dip)*(1-Math.exp(-dt*5));const tilt=pitch*(1-dip)+Math.min(pitch,-.05)*dip;
+    dip+=((me!==null&&S&&S.gr[me]<=0&&S.off[me]>.45&&S.p[1-me][1]>S.p[me][1]+1.5?1:0)-dip)*(1-Math.exp(-dt*5));const tilt=game==='plane'?pitch-.24:pitch*(1-dip)+Math.min(pitch,-.05)*dip;
     const d=dist*(phase==='over'?1.2:1);vB.set(focusP.x-Math.cos(yaw)*Math.cos(tilt)*d,focusP.y+1.1+Math.sin(tilt)*d,focusP.z-Math.sin(yaw)*Math.cos(tilt)*d);const m=R0-1.2;if(vB.y<WALLTOP&&!G().maps[mapN].open){vB.x=clamp(vB.x,-m,m);vB.z=clamp(vB.z,-m,m)}vB.y=Math.max(.6,vB.y);
     // come closer when furniture is in the way
     rayP.copy(focusP);rayP.y+=.9;rayD.copy(vB).sub(rayP);const full=rayD.length();rayD.divideScalar(full);
-    if(jump||++peek%3===0){ray.set(rayP,rayD);ray.far=full+.6;roomTo=99;const skip=o=>!o.visible||o===cart||o===chainMesh||balls.some(b=>b.g===o)||parts.some(p=>p.m===o);
-      for(const o of scene.children)if(!skip(o))for(const h of ray.intersectObject(o,true)){const g=h.object.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(h.object.visible&&(h.object.isInstancedMesh||g.boundingSphere.radius>1.3)&&h.distance>1.2){roomTo=Math.min(roomTo,Math.max(3.2,h.distance-.7));break}}}
+    if(jump||++peek%3===0){ray.set(rayP,rayD);ray.far=full+.6;roomTo=99;const skip=o=>!o.visible||o===cart||o===plane||o===guide||o===chainMesh||balls.some(b=>b.g===o)||parts.some(p=>p.m===o);
+      for(const o of scene.children)if(!skip(o))for(const h of ray.intersectObject(o,true)){const g=h.object.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(h.object.visible&&!h.object.isPoints&&(h.object.isInstancedMesh||g.boundingSphere.radius>1.3)&&h.distance>1.2){roomTo=Math.min(roomTo,Math.max(3.2,h.distance-.7));break}}}
     room=jump||roomTo<room?roomTo:Math.min(roomTo,Math.min(room,full)+dt*7);if(room<full)vB.copy(rayP).addScaledVector(rayD,room);
     const o=phase==='over'&&!$('lobby').hidden?-3.2:0;cam.position.copy(vB);cam.lookAt(focusP.x-Math.sin(yaw)*o,focusP.y+.7,focusP.z+Math.cos(yaw)*o);shake*=Math.exp(-dt*7);cam.position.x+=rnd(-shake,shake);cam.position.y+=rnd(-shake,shake)}
   else{const a=Math.sin(clock*.12)*.12;cam.position.set(-28.2+a*3,2.6,-29.6-a*3);cam.lookAt(-35.2,1.1,-32.2);if(Math.random()<dt*.25)squeakT[Math.random()<.5?0:1]=.5}
   if(!S)focusP.copy(view.p[0]).add(view.p[1]).multiplyScalar(.5);sun.target.position.copy(focusP);FX.step(dt,clock,Wd(),S?Math.min(11,S.cur):0,view.p,focusP,S&&mode==='flood'?S.water:-99);
-  if(S&&!$('hud').hidden){const y=Math.max(st.p[0][1],st.p[1][1])-BR;$('m').textContent=cm(y);$('where').textContent=S.cur<12?'Section '+(S.cur+1)+' of 12: '+Wd().NAMES[S.cur]:'';$('clock').textContent=time(S.clock)+'\n'+plural(S.falls,'fall')+(mode==='mercy'?'':mode==='flood'?'\nOne life':'\nSaved at '+(S.cp+1));
-    const down=i=>S.gr[i]<=0&&S.off[i]>.45&&S.p[1-i][1]>S.p[i][1]+1&&S.gr[1-i]>0,h=S.dead>0||game==='wheels'?'':me===null?(down(0)?'Right: hold Shift! Left: hold Space to climb':down(1)?'Left: hold Shift! Right: hold Enter to climb':''):down(me)?'HOLD SPACE to climb the chain':down(1-me)?(role==='solo'?'Tab to swap, then hold Space to climb':'HOLD SHIFT! '+nm(1-me)+' is hanging'):'';$('tip').textContent=h}
+  if(S&&!$('hud').hidden){const y=Math.max(st.p[0][1],st.p[1][1])-BR;$('m').textContent=cm(y);$('where').textContent=S.cur<12?'Section '+(S.cur+1)+' of 12: '+Wd().NAMES[S.cur]:'';$('clock').textContent=time(S.clock)+'\n'+falls(S)+(mode==='mercy'?'':mode==='flood'?'\nOne life':'\nSaved at '+(S.cp+1));
+    const down=i=>S.gr[i]<=0&&S.off[i]>.45&&S.p[1-i][1]>S.p[i][1]+1&&S.gr[1-i]>0,h=game==='plane'?S.dead>0?'':S.ready>0?'Get ready…':missed()?'Missed a ring! Turn around':'':S.dead>0||game==='wheels'?'':S.both?'You hold each other up! '+(role==='local'?'One of you: hold Space or Enter to climb over':'One of you: hold SPACE to climb over'):me===null?(down(0)?'Right: hold Shift! Left: hold Space to climb':down(1)?'Left: hold Shift! Right: hold Enter to climb':''):down(me)?'HOLD SPACE to climb the chain':down(1-me)?(role==='solo'?'Tab to swap, then hold Space to climb':'HOLD SHIFT! '+nm(1-me)+' is hanging'):'';$('tip').textContent=h}
   // three, two, one, go: so both of you start on the same beat
   if(countT>0){const n=Math.ceil(countT-1);countT-=dt;if(n!==countN){countN=n;$('count').textContent=n>0?n:'GO!';tone(n>0?520:1040,n>0?520:1040,n>0?.12:.35,'triangle',.16)}}
   $('count').hidden=!(countT>0&&phase==='play');lostT-=dt;$('lost').hidden=!(lostT>0&&phase==='play');
-  {const on=game==='wheels'&&S&&phase==='play';$('pads').hidden=!on;if(on)[0,1].forEach(i=>{const I=i===myIdx&&role!=='local'&&!both()?mine:both()?(i?other:mine):st.in[i],t=I.g?'Brake':I.x>0?'▲ Forward':I.x<0?'▼ Back':'Rolling',e=$('pad'+i);if(e.dataset.t!==t+names[i]){e.dataset.t=t+names[i];e.firstChild.textContent=both()?(i?'Right':'Left'):names[i];e.lastChild.textContent=t;e.dataset.on=I.g?'b':I.x?'g':''}})}
+  engine(game==='plane'&&S&&phase==='play'&&!(S.dead>0),S&&S.spd||0);
+  {const on=game==='plane'&&S&&phase==='play';if(on){$('pads').hidden=false;[0,1].forEach(i=>{const I=i===myIdx&&!both()?mine:both()?(i?other:mine):st.in[i],ud=i===(S.sw?1:0),t=I.x>0?ud?'▲ Up':'▶ Right':I.x<0?ud?'▼ Down':'◀ Left':ud?'▲▼':'◀ ▶',e=$('pad'+i),who=both()?ud?'Up and down':'Left and right':names[i]+': '+(ud?'up, down':'left, right');if(e.dataset.t!==t+who){e.dataset.t=t+who;e.firstChild.textContent=who;e.lastChild.textContent=t;e.dataset.on=I.x?'g':''}})}}
+  if(game!=='plane'){const on=game==='wheels'&&S&&phase==='play';$('pads').hidden=!on;if(on)[0,1].forEach(i=>{const I=i===myIdx&&role!=='local'&&!both()?mine:both()?(i?other:mine):st.in[i],t=I.g?'Brake':I.x>0?'▲ Forward':I.x<0?'▼ Back':'Rolling',e=$('pad'+i);if(e.dataset.t!==t+names[i]){e.dataset.t=t+names[i];e.firstChild.textContent=both()?(i?'Right':'Left'):names[i];e.lastChild.textContent=t;e.dataset.on=I.g?'b':I.x?'g':''}})}
   if((sayT-=dt)<0)$('say').style.opacity=0;
   FX.render(real)}
 requestAnimationFrame(frame);

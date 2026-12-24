@@ -1,12 +1,12 @@
-// Two chained bots on the second map. Usage: node test-maps2.js [section] [seed]
-require('./sim.js');require('./wheels.js');require('./maps2.js');const Sim=globalThis.Sim,M=Sim.maps[1].world,only=process.argv[2];let bad=0;
-function tryIt(sec,seed,log){const g=Sim.create({map:1,start:sec,mode:'easy'}),S=g.S,P=M.paths[sec];S.t=seed*1.37;let k=0,T=0;const lead=seed%2,at=[-1,-1],phase=[0,0],rose=[0,0],stay=[-1,-1],a=sec*Math.PI/2,C=Math.cos(a),N=Math.sin(a);
+// Two chained bots on the later maps. Usage: [MAP=1|2] node test-maps2.js [section] [seed]
+require('./sim.js');require('./wheels.js');require('./maps2.js');require('./maps4.js');const Sim=globalThis.Sim,MAP=+(process.env.MAP||1),M=Sim.maps[MAP].world,only=process.argv[2];let bad=0;
+function tryIt(sec,seed,log){const g=Sim.create({map:MAP,start:sec,mode:'easy'}),S=g.S,P=M.paths[sec];S.t=seed*1.37;let k=0,T=0;const lead=seed%2,at=[-1,-1],phase=[0,0],rose=[0,0],stay=[-1,-1],a=sec*Math.PI/2,C=Math.cos(a),N=Math.sin(a);
   const vel=v=>[C*v[0]+N*v[2],v[1],-N*v[0]+C*v[2]],spot=(i,who)=>{const s=P[i],o=s[2]||{};if(o.f&&who!==undefined&&who!==lead)return o.f;return o.at?o.at(S.t):[s[0],s[1]]};
   const ground=(p)=>M.colliders.some(c=>{if(c.on&&!c.on(S.t))return false;const A=Sim.pose(c,S.t,S);return Sim.hit(p,.3,c,A)});
   while(T<100){T+=1/120;const L=S.p.map(p=>M.local(sec,p));
     const f=1-lead,want=[0,0];
     // leader moves on once the partner has caught up
-    {const n=P[k+1],o=n&&n[2]||{},near=k&&(P[k][2]||{}).f?at[f]===k:Math.hypot(L[f][0]-(k?spot(k-1,f)[0]:L[f][0]),L[f][2]-(k?spot(k-1,f)[1]:L[f][2]))<1;if(n&&at[lead]===k&&near&&S.gr[f]>0&&(!k||at[f]>=k-1)&&(!o.w||o.w(S)))k++}
+    {const n=P[k+1],o=n&&n[2]||{},near=k&&stay[f]===k-1&&at[f]===k-1?true:k&&(P[k][2]||{}).f?at[f]===k:Math.hypot(L[f][0]-(k?spot(k-1,f)[0]:L[f][0]),L[f][2]-(k?spot(k-1,f)[1]:L[f][2]))<1;if(n&&at[lead]===k&&near&&S.gr[f]>0&&(!k||at[f]>=k-1)&&(!o.w||o.w(S)))k++}
     want[lead]=k;want[f]=at[lead]===k&&k&&(P[k][2]||{}).f?k:Math.max(-1,k-1);
     for(const i of[0,1]){const I=S.in[i],l=L[i],j=want[i];I.x=I.z=0;I.g=1;I.c=0;const v=vel(S.v[i]),air=S.gr[i]<=0;
       if(air&&S.off[i]>.5&&L[1-i][1]>l[1]+1.4&&S.gr[1-i]>0||S.climb[i]>0){I.c=1}

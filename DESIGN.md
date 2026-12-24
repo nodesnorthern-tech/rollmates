@@ -56,3 +56,13 @@ Two hamsters, chained together, climb a giant messy house together, online, from
 - Downhill the cart now rolls faster than its driving speed, also while holding forward. Brake early.
 - Rising water is one life: no saves, falls are survivable, touching the water sends both players to the very bottom.
 - Test: `MAP=2 node test-wheels.js`.
+
+## Version 5
+- **Bigger balls** (radius 1, was .8) and a longer chain (6.6, was 5.8). Every map was respaced for them.
+- **Hanging on both sides:** the chain keeps a guide string that remembers which side of things it went past, so it bends over an edge and holds both hamsters. The two sides balance like a pulley, and one of you climbs over by holding jump. The swinging dies down when nobody pushes.
+- **Climbing** aims for a level spot beside the partner first, and only then for a higher or lower one (slopes).
+- **Hamsters run on their own:** the legs follow the keys, not the ball. From a standstill they scramble while the ball barely moves.
+- **Chained is harder:** narrower paths, a faster fan, and a third map, "Loose ends" (`maps4.js`), over open sky.
+- **Two pilots** (`plane.js`): one seat pitches, the other turns, either one can slow down, nobody can stop. Rings have to be flown through in order. C swaps seats. Two maps of 12 sections. Rising water: a crash costs the section, touching the water costs the run.
+- **Camera:** the floating dust used to count as a wall and pulled the camera in at random. Fixed for all games.
+- **Tests:** `node test-plane.js [section|rules]`, with `MAP=0|1`.

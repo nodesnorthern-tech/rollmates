@@ -47,13 +47,13 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
   <div id="help">WASD roll, Space jump, Shift hold on tight, hold Space to climb the chain<br>Mouse or Q / E look, F squeak, R give up, Esc free mouse</div>
 </div>
 <div class="panel" id="home"><div class="card">
-  <h1>Rollmates</h1><p>Two hamsters, two games, one very tall and very messy house.</p>
+  <h1>Rollmates</h1><p>Two hamsters, three games, one very tall and very messy house.</p>
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label>
   <div class="row"><button class="main" id="create">Create a room</button></div>
   <div class="row"><input id="joincode" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="join">Join room</button></div>
   <div class="row"><button id="solo">Practice alone</button><button id="local">Share one keyboard</button><button id="looks">Graphics: Auto</button></div>
   <p id="msg" role="status"></p>
-  <p class="keys"><b>Chained:</b> two balls on a chain, rolling and jumping.<br><b>One wheel each:</b> a cart with no steering and no jump. You pick the game in the room.</p>
+  <p class="keys"><b>Chained:</b> two balls on a chain, rolling and jumping.<br><b>One wheel each:</b> a cart with no steering and no jump.<br><b>Two pilots:</b> one plane, one of you has up and down, the other left and right. You pick the game in the room.</p>
 </div></div>
 <div class="panel" id="lobby" hidden><div class="card">
   <h2 id="ltitle"></h2>
@@ -65,10 +65,12 @@ table{width:100%;border-collapse:collapse;margin:8px 0 14px}td,th{padding:6px 4p
   <div class="row"><button id="leave">Leave</button></div>
 </div></div>
 <div id="ver"></div>
-<script src="net.js?v=4.2"></script>
-<script src="sim.js?v=4.2"></script>
-<script src="wheels.js?v=4.2"></script>
-<script src="maps2.js?v=4.2"></script>
-<script src="maps3.js?v=4.2"></script>
-<script type="module" src="game.js?v=4.2"></script>
+<script src="net.js?v=5.0"></script>
+<script src="sim.js?v=5.0"></script>
+<script src="wheels.js?v=5.0"></script>
+<script src="maps2.js?v=5.0"></script>
+<script src="maps3.js?v=5.0"></script>
+<script src="maps4.js?v=5.0"></script>
+<script src="plane.js?v=5.0"></script>
+<script type="module" src="game.js?v=5.0"></script>
 </body></html>

@@ -43,7 +43,7 @@ const cw=Sim.makeWorld(CN,CR,h=>{const{box,cyl,plank,flat,put}=h;
     [10,17.3,24.6,40.6,47.9,55.2].forEach((x,i)=>{const f=h.piston(x,x*.0865-.35,-1.9,3.9,1.2,2.6,3.4,i*1.25+(i%3)*.4,{color:i});if(i===3)st.push([31.6,0],[36.2,0,{j:1}],[38.9,0,{f:[36.7,0]}]);pass(st,x,S=>{for(let u=.1;u<1.15;u+=.08)if(f(S.t+u)>.03)return false;return true})});
     return[...st,[62,0],[64,0],[67,0]]},
   ()=>{ // the floor pulls back while the hammers swing
-    const st=[[4,0],[6.4,0]],y=x=>(x-5)*.082;flat(4.8,7.5,.12,0,3.6,board);[[9,1.5,0],[16.3,1.6,1.4],[23.6,1.75,.6],[38,1.65,0],[45.3,1.8,1],[52.6,1.95,2.2]].forEach(([x,sp,ph],i)=>{h.belt(x-1.5,x+1.5,y(x)-.05,y(x)+.05,0,3.6,i%2?3:-4);flat(x+1.5,x+(i===5?8:5.8),y(x)+.25,0,3.6,board);const z=h.hammer(x,y(x),sp,ph,{w:1.4});if(i===3){flat(32.2,36.5,2.5,0,3.6,board);st.push([33.2,0,{j:1}],[35.9,0,{f:[33.8,0]}])}pass(st,x,clear(z))});
+    const st=[[4,0],[6.4,0]],y=x=>(x-5)*.082;flat(4.8,7.5,.12,0,3.6,board);[[9,1.5,0],[16.3,1.6,1.4],[23.6,1.75,.6],[38,1.65,0],[45.3,1.7,1],[52.6,1.75,2.2]].forEach(([x,sp,ph],i)=>{h.belt(x-1.5,x+1.5,y(x)-.05,y(x)+.05,0,3.6,i%2?3:-4);flat(x+1.5,x+(i===5?8:5.8),y(x)+.25,0,3.6,board);const z=h.hammer(x,y(x),sp,ph,{w:1.4});if(i===3){flat(32.2,36.5,2.5,0,3.6,board);st.push([33.2,0,{j:1}],[35.9,0,{f:[33.8,0]}])}pass(st,x,clear(z))});
     return[...st,[58.6,0],[64.6,0,{j:1}],[67,0]]},
   ()=>{ // ride the warm air
     const st=[[3.8,0]];let y=0;[[8,0,0],[21.6,0,1.6],[35.2,0,-1.6],[48.8,0,0]].forEach(([x,_,z],i)=>{if(i)0;flat(x-1.4,x+1.6,y,z,3.4,shelf);h.draft(x+3.2,z,1.55,y-3,y+4.6,7);flat(x+4.9,x+10,y+2.9,z,3.4,shelf);st.push([x+.6,z,i?{j:1}:{}],[x+6,z,{air:[x+3.2,z,y+3.9]}],[x+9,z]);y+=2.9});

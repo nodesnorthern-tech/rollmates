@@ -15,7 +15,7 @@ const GRIP={wood:.45,book:.6,butter:.03,metal:.2,move:2.2,disc:1.1,floor:.8,soft
 const NAMES=['Book ramp','Domino books','Pencils and mugs','Butter counter','Rolling cans','The toaster','Narrow shelves','Swinging lamps','Record player','The big fan','Metronomes','The gutter'];
 const RISE=[7,8,7,5,8,10,6,5,5,6,7,7];
 // a ball is heavy: the hamster has to run to get it going
-const ROLL=21;
+const ROLL=22;
 const smooth=x=>{x=cl(x,0,1);return x*x*(3-2*x)},kk=(S,i)=>S&&S.k?S.k[i]:0;
 // goes from 0 to 1 and back, waiting at both ends
 const shuttle=(t,move,wait)=>{const T=2*(move+wait),u=((t%T)+T)%T;return u<wait?0:u<wait+move?smooth((u-wait)/move):u<2*wait+move?1:1-smooth((u-2*wait-move)/move)};
@@ -97,7 +97,9 @@ return{NAMES,RISE,TOP,colliders,winds,paths,dyns,drafts,origin,toWorld,local}}
 const pose=(c,t,S)=>c.at?c.at(t,S):c;
 function windAt(w,t){return t%(w.on+w.off)>w.off?w.a:0}
 
-const build=({put,box,cyl,plank,flat,winds})=>[
+// everything here is narrower than it looks comfortable on: SLIM
+const SLIM=+(globalThis.SLIM||.72);
+const build=({put,box,cyl,plank:plank0,flat:flat0,winds},plank=(a,b,w,o)=>plank0(a,b,w>7?w:Math.max(1.12,w*SLIM),o),flat=(a,b,y,z,w,o)=>flat0(a,b,y,z,w*SLIM,o))=>[
 ()=>{plank([4.6,0,0],[21,4,0],5,{mat:'book',look:'book',color:0});flat(24.4,30,4.8,0,4,{mat:'book',look:'book',color:1,th:1.6});plank([30.2,4.8,0],[48,5.8,0],1.5,{look:'ruler',th:.3});flat(52,57.6,6.4,0,3.6,{mat:'book',look:'book',color:2,th:2});
   return[[20.6,0,1],[29,0],[47.4,0,1],[56.9,0,1],[68,0]]},
 ()=>{const z=[0,1.4,-1.1,1,-1.3,0],w=[[4.6,0,1]];for(let i=0;i<6;i++){const x=8.9+i*9;flat(x,x+5.2,1.2*(i+1),z[i],4,{mat:'book',look:'book',color:i,th:1.1+i*.1});w.push([x+4.7,z[i],1])}w.push([68,0]);return w},
@@ -120,7 +122,7 @@ const build=({put,box,cyl,plank,flat,winds})=>[
 ()=>{const disc=(x,y,r,w,k)=>{put({shape:'cyl',h:[r,.3,r],look:'record',color:k,mat:'disc',anim:t=>({p:[x,y-.3,0],q:qAxis(0,1,0,w*t)})});cyl(x,y,0,.35,1.1,{look:'peg'})};
   disc(14.2,.15,8.9,1,0);flat(26.4,30.4,.6,0,3.4,{look:'shelf'});disc(42.2,.8,8.6,-1.2,1);box(42.2,2.4,-5.4,1,1.2,6,{look:'arm'});plank([53.6,1.2,0],[62.8,4.8,0],1.8,{look:'ruler',th:.3});
   return[[8.5,0],[15,-3],[22.4,0,1],[29.7,0,1],[42,3.6],[50.1,0,1],[56,0],[68,0]]},
-()=>{plank([4.8,0,0],[24,2,0],5,{look:'beam'});plank([27.6,2.4,0],[59.4,5.6,0],4.4,{look:'beam'});for(const x of[18,34,48])box(x,x*.1+2.6,-1.9,4,3.4,.7,{look:'crate'});winds.push({sec:9,x0:8,x1:61,a:15,on:1.7,off:2,cover:[18,34,48]});
+()=>{plank([4.8,0,0],[24,2,0],5,{look:'beam'});plank([27.6,2.4,0],[59.4,5.6,0],4.4,{look:'beam'});for(const x of[18,34,48])box(x,x*.1+2.6,-1.9,4,3.4,.7,{look:'crate'});winds.push({sec:9,x0:8,x1:61,a:15,on:1.7,off:3,cover:[18,34,48]});
   return[[18,-.6,4],[23.4,0,1],[34,-.6,4],[48,-.6,4],[58.8,0,1],[68,0]]},
 ()=>{[[12.8,1,1.3],[28.6,2.8,-1.55],[44.4,4.6,1.8]].forEach(([x,y,w],i)=>{cyl(x,y-.8,0,5.4,.8,{look:'drum',color:i});cyl(x,y,0,.7,1.8,{look:'peg'});put({shape:'box',h:[5.1,.28,.28],look:'sweep',mat:'metal',knock:1,anim:t=>({p:[x,y+.7,0],q:qAxis(0,1,0,w*t)})})});
   plank([4.6,0,0],[7.8,.95,0],3,{look:'beam'});plank([18,1,0],[23.4,2.75,0],1.8,{look:'beam'});plank([33.8,2.8,0],[39.2,4.55,0],1.8,{look:'beam'});plank([49.6,4.6,0],[58.8,6.2,0],1.5,{look:'beam'});
@@ -158,7 +160,7 @@ function create(opt={}){
       if(I.j>S.jd[i]){S.jd[i]=I.j;S.jb[i]=.13}
       let x=cl(+I.x||0,-1,1),z=cl(+I.z||0,-1,1);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
       const ground=S.gr[i]>0;hold[i]=I.g&&ground?1:0;
-      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?4.2:ROLL):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
+      if(l>0&&!hold[i]){const along=v[0]*x+v[2]*z,a=(ground?(S['slip'+i]?4.2:ROLL*(along<0?1:Math.min(1,.45+along*.18))):14)*Math.max(0,1-Math.max(0,along)/VMAX);v[0]+=x*a*dt;v[2]+=z*a*dt}
       if(S.jb[i]>0&&ground){v[1]=Math.max(JUMP,v[1]);S.gr[i]=0;S.jb[i]=0;hold[i]=0;emit('jump',{i})}
       const up=climb(i,near,dt);
       for(const w of winds){const l=local(w.sec,p),a=windAt(w,S.t);if(a&&l[0]>w.x0&&l[0]<w.x1&&l[1]>l[0]*.1-1&&l[1]<l[0]*.1+7&&Math.abs(l[2])<8&&!(l[2]<.5&&w.cover.some(x=>Math.abs(l[0]-x)<2.4))){const d=rot(qAxis(0,1,0,-w.sec*Math.PI/2),[0,0,1]),k=a*(hold[i]?.25:1)*dt;v[0]+=d[0]*k;v[2]+=d[2]*k}}
@@ -196,14 +198,15 @@ function create(opt={}){
     if(!S.climb[i]){if(S.off[i]<.12||dy<(two?.4:1)||v[1]>2||!two&&len(sub(P,p))<LEN*.72&&dy<2.2)return false;S.climb[i]=.001;S.think[i]=0;emit('grab',{i})}
     S.climb[i]+=dt;
     const free=(x,y,z,r)=>!near.some(({c,A})=>hit([x,y,z],r,c,A)),clear=(x,z,y0,y1)=>{for(let y=y0;y<y1;y+=.9)if(!free(x,y,z,R*.9))return false;return free(x,y1,z,R*.9)};
-    const lift=P[1]+.6,floor=(x,z)=>!free(x,P[1]-R+.1,z,.3)&&free(x,P[1]+.6,z,R*.88);
+    // on a slope the spot next to the partner is higher or lower than they are
+    const floor=(x,z,k=0)=>!free(x,P[1]-R+.1+k,z,k?.12:.3)&&free(x,P[1]+.6+k,z,R*.88);let lift=P[1]+.6+(S.climb[i]>dt*1.5&&S.aim[i]?S.aim[i][5]||0:0);
     if((S.think[i]-=dt)<=0){S.think[i]=.12;
       // where to stand: the nearest free ground around the partner
-      let best=two&&floor(P[0],P[2])?[P[0],P[2]]:null,bd=best?0:1e9;for(let k=0;k<16;k++){const a=k*Math.PI/8,x=P[0]+Math.cos(a)*(2*R+.15),z=P[2]+Math.sin(a)*(2*R+.15);if(!floor(x,z))continue;const d=Math.hypot(x-p[0],z-p[2]);if(d<bd){bd=d;best=[x,z]}}
-      const spot=best||[P[0],P[2]];
+      let best=two&&floor(P[0],P[2])?[P[0],P[2]]:null,hi=0;for(const L of[0,.35,-.35,.7,-.7,1.05,-1.05]){if(best)break;let bd=1e9;for(let k=0;k<16;k++){const a=k*Math.PI/8,x=P[0]+Math.cos(a)*(2*R+.15),z=P[2]+Math.sin(a)*(2*R+.15);if(!floor(x,z,L))continue;const d=Math.hypot(x-p[0],z-p[2]);if(d<bd){bd=d;best=[x,z];hi=Math.max(0,L)}}}
+      const spot=best||[P[0],P[2]];lift=P[1]+.6+hi;
       // what to climb through: straight up if that is open, else the nearest open column
       let col=null;if(p[1]<lift-.25&&!clear(p[0],p[2],p[1]+.3,lift)){let cd=1e9;for(let r=.5;r<=4.6&&!col;r+=.45){for(let k=0;k<16;k++){const a=k*Math.PI/8,x=p[0]+Math.cos(a)*r,z=p[2]+Math.sin(a)*r,d=Math.hypot(x-spot[0],z-spot[1]);if(d<cd&&clear(x,z,p[1],lift)){cd=d;col=[x,z]}}}}
-      S.aim[i]=[...spot,col?1:0,...(col||[0,0])]}
+      S.aim[i]=[...spot,col?1:0,...(col||[0,0]),hi]}
     const A=S.aim[i],under=A[2],speed=CLIMB*Math.min(1,.45+S.climb[i]*2.2);let t;
     if(under){const x=A[3]-p[0],z=A[4]-p[2],h=Math.hypot(x,z)||1;t=[x/h*speed,Math.min(2.5,dy),z/h*speed]}
     else{const x=A[0]-p[0],z=A[1]-p[2],h=Math.hypot(x,z)||1,rise=lift-p[1],over=cl(1.35-rise*1.3,0,1),s=speed*over*Math.min(1,h*1.6);t=[x/h*s,h<.5?-4:cl(rise*7,-3,speed),z/h*s]}
@@ -226,7 +229,9 @@ function create(opt={}){
     S.both=over&&air[0]&&air[1]&&top[1]>S.p[0][1]+.25&&top[1]>S.p[1][1]+.25?1:0;if(S.both)S.top=top.slice();
     if(S.both&&!S.climb[0]&&!S.climb[1]){const s=(dot(S.v[0],dir[0])-dot(S.v[1],dir[1]))/2*(1-Math.exp(-9*dt));for(let q=0;q<3;q++){S.v[0][q]-=dir[0][q]*s;S.v[1][q]+=dir[1][q]*s}
       // and iron does not slide along an edge
-      const h=Math.hypot(d[0],d[2])||1,ex=-d[2]/h,ez=d[0]/h,f=1-Math.exp(-12*dt);for(const v of S.v){const a=(v[0]*ex+v[2]*ez)*f;v[0]-=ex*a;v[2]-=ez*a}}
+      const h=Math.hypot(d[0],d[2])||1,ex=-d[2]/h,ez=d[0]/h,f=1-Math.exp(-12*dt);for(const v of S.v){const a=(v[0]*ex+v[2]*ez)*f;v[0]-=ex*a;v[2]-=ez*a}
+      // the swinging dies down unless you keep it going
+      for(let b=0;b<2;b++)if(!S.in[b].x&&!S.in[b].z){const q=Math.exp(-1.6*dt);S.v[b][0]*=q;S.v[b][2]*=q}}
     // while one climbs over, the chain is stuck fast on the edge and the other just hangs there
     for(let b=0;b<2;b++){if(S.climb[1-b]&&S.both)S.pin[b]=1.8;S.pin[b]-=dt;if(S.pin[b]>0&&air[b]&&!S.climb[b]&&S.p[1-b][1]>S.p[b][1]+.5){const f=Math.exp(-5*dt);S.v[b][0]*=f;S.v[b][2]*=f;const a=dot(S.v[b],dir[b]);if(a<0)for(let q=0;q<3;q++)S.v[b][q]-=dir[b][q]*a;w[1-b]=.02}}
     const W=w[0]+w[1];
