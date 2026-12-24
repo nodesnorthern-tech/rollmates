@@ -28,9 +28,9 @@ const parts=({put,box,cyl,plank,dyns,drafts,now})=>({
   plates(list,need,hold){const i=dyns.length;dyns.push({kind:'bridge',init:0,hold,need});list.forEach(([x,y,z,w=1.5],n)=>box(x,y+.12,z,w,.14,w,{look:'plate',plate:[i,n],color:n}));return i},
   bridge(i,x0,x1,y0,y1,z,w){const a=Math.atan2(y1-y0,x1-x0);return put({shape:'box',h:[Math.hypot(x1-x0,y1-y0)/2,.25,w/2],look:'bridge',mat:'metal',bridge:i,anim:(t,S)=>({p:[(x0+x1)/2,(y0+y1)/2-.25-(1-smooth(kk(S,i)*4))*7,z],q:qAxis(0,0,1,a)})})},
   door:(i,x,y,z,w,h=3)=>put({shape:'box',h:[.25,h/2,w/2],look:'door',mat:'metal',door:i,anim:(t,S)=>({p:[x,y+h/2-(h+.4)*smooth(kk(S,i)*4),z],q:ID})}),
-  // two pans on one beam. The first one counts double, so whoever stands on it lifts their partner
+  // two pans on one beam. The first one is the heavy side: whoever stands on it lifts their partner. The other one alone does nothing
   scale(a,b,y,travel,w){const i=dyns.length;dyns.push({kind:'scale',init:0});[a,b].forEach(([x,z],n)=>put({shape:'box',h:[w/2,.25,w/2],look:'pan',color:n,mat:'move',scale:[i,n],anim:(t,S)=>({p:[x,y-.25+(n?-1:1)*kk(S,i)*travel,z],q:ID})}));return i},
-  hammer(x,y,sp,ph,o={}){const L=9,a=t=>.95*Math.sin(t*sp+ph);put({shape:'box',h:[1,1.05,1.5],look:'hammer',mat:'knock',knock:1,anim:t=>{const b=a(t);return{p:[x,y+1.35+L-L*Math.cos(b),L*Math.sin(b)],q:qAxis(1,0,0,-b)}}});return t=>L*Math.sin(a(t))},
+  hammer(x,y,sp,ph,o={}){const L=9,a=t=>.95*Math.sin(t*sp+ph);put({shape:'box',h:[(o.w||2)/2,1.05,1.5],look:'hammer',mat:'knock',knock:1,anim:t=>{const b=a(t);return{p:[x,y+1.35+L-L*Math.cos(b),L*Math.sin(b)],q:qAxis(1,0,0,-b)}}});return t=>L*Math.sin(a(t))},
   lift:(f,o={})=>put({shape:'box',h:[(o.lx||5.2)/2,.3,(o.lz||5.2)/2],look:'lift',mat:'move',anim:t=>{const p=f(t);return{p:[p[0],p[1]-.3,p[2]],q:ID}}}),
   // there for a while, then gone for a while; it blinks before it goes
   blink:(x,y,z,lx,lz,period,phase,share=.55,o={})=>put({shape:'box',h:[lx/2,.25,lz/2],p:[x,y-.25,z],look:'blink',mat:'wood',on:t=>(((t+phase)%period)+period)%period<period*share,left:t=>period*share-(((t+phase)%period)+period)%period,...o}),
@@ -45,7 +45,7 @@ const parts=({put,box,cyl,plank,dyns,drafts,now})=>({
 function stepDyns(S,dyns,T,emit,dt){dyns.forEach((d,i)=>{S.k0[i]=S.k[i];const L=T.load[i],on=L!==undefined;
   if(d.kind==='seesaw'||d.kind==='balance'){const b=d.kind==='balance';S.kv[i]+=((on?-L*(b?d.gain:.55):cl((d.init-S.k[i])*2,-.5,.5))-S.kv[i]*1.6)*dt;S.k[i]+=S.kv[i]*dt;if(Math.abs(S.k[i])>d.max){if(Math.abs(S.kv[i])>.5)emit('thud',{});S.k[i]=cl(S.k[i],-d.max,d.max);S.kv[i]*=-.15}}
   else if(d.kind==='biscuit'){if(on||S.k[i]>0){if(!S.k[i])emit('crack',{});S.k[i]+=dt;if(S.k[i]>4.5)S.k[i]=S.k0[i]=0}}
-  else if(d.kind==='scale'){const w=T.pans[i]||[0,0],g=cl(w[1]-w[0]*2,-1,1);S.kv[i]+=((g?g*1.1-S.k[i]*.1:-S.k[i]*.8)*2.6-S.kv[i]*2.4)*dt;S.k[i]=S.k[i]+S.kv[i]*dt;if(Math.abs(S.k[i])>1){S.k[i]=cl(S.k[i],-1,1);S.kv[i]=0}}
+  else if(d.kind==='scale'){const w=T.pans[i]||[0,0],g=w[0]?-1:0;S.kv[i]+=((g?g*1.1-S.k[i]*.1:-S.k[i]*.8)*2.6-S.kv[i]*2.4)*dt;S.k[i]=S.k[i]+S.kv[i]*dt;if(Math.abs(S.k[i])>1){S.k[i]=cl(S.k[i],-1,1);S.kv[i]=0}}
   else if(d.kind==='bridge'){const P=T.plates[i],n=P?P.filter(Boolean).length:0;if(n>=(d.need||2)){if(S.k[i]<.02)emit('bridge',{});S.k[i]=Math.min(1,S.k[i]+dt*1.6)}else S.k[i]=Math.max(0,S.k[i]-dt/d.hold)}})}
 const freshTouch=()=>({load:{},plates:{},pans:{}});
 function touch(T,c,near){if(c.plate)(T.plates[c.plate[0]]??=[])[c.plate[1]]=1;if(c.scale)(T.pans[c.scale[0]]??=[0,0])[c.scale[1]]++;if(c.dyn!==undefined)T.load[c.dyn]=(T.load[c.dyn]||0)+(c.look==='balance'?near[2]:near[0])}
